@@ -146,3 +146,14 @@ python manage.py import data/claude-export
 ```powershell
 python -X utf8 test_server.py
 ```
+
+## ขึ้นเซิร์ฟเวอร์บริษัท (production.oxletauto.co.th · 27 พ.ย. 2569)
+
+ติดตั้งด้วย `deploy/setup_server.sh` (root รันครั้งเดียว) บนเครื่องเดียวกับ Portal:
+
+- โค้ด `/opt/oxlet-calendar` ดึงจาก GitHub เองทุก 1 นาที (`deploy/autodeploy.sh`) push แล้วขึ้นเอง
+- ข้อมูล `/var/lib/oxlet-calendar` · ค่า `/etc/oxlet-calendar/env` · พอร์ต 127.0.0.1:8010 หลัง nginx + HTTPS
+- **ล็อกอินด้วยบัญชี Portal** (`OXLET_PORTAL_SECRET` = `CONTENT_CAL_SECRET` ใน Portal): สิทธิ์ตั้งใน Portal ที่เดียว ไม่ต้อง `adduser` · Portal ส่งรายชื่อคนที่มีสิทธิ์มาทุกรอบ คนที่ถูกเอาสิทธิ์ออกใน Portal จะหลุดเอง
+- Portal ดึงข้อมูลไปแสดงในการ์ดของ Portal และส่งสิ่งที่ระบบเจอเข้ามา (สถานะ "ลงแล้ว" จาก TikTok, ไลฟ์จากกลุ่ม TIKTOKRER, ติ๊กลง FB/IG/YouTube) ผ่าน `X-Portal-Key` ที่พอร์ตภายในเท่านั้น
+- Lead ใช้บัญชี Postgres อ่านอย่างเดียว `oxletcal_ro` (ตาราง `dash_lead_sheet_row` ตารางเดียว)
+- เทสต์ส่วนเชื่อม Portal: `python -X utf8 test_portal.py`

@@ -8,7 +8,10 @@ calls the page already makes (collections, documents, live updates, who is signe
 Run:  python app.py            (http://127.0.0.1:8000, open mode on this computer only until users are added)
 See README.md for users, data import, the Lead pull and deployment.
 """
+import base64
 import datetime
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -34,6 +37,15 @@ COL_RE = re.compile(r"^[a-z]{1,30}$")
 ID_RE = re.compile(r"^[A-Za-z0-9_\-.~:@+]{1,200}$")
 ADMIN_ONLY = {"config"}                      # same rule as on Claude: everyone reads, only admins write settings
 ROLES = ("viewer", "editor", "admin")
+
+# Portal (portal.oxletauto.co.th) link: sign-in with Portal accounts + server-to-server calls from Portal.
+# Both are off when OXLET_PORTAL_SECRET is empty. The same secret is CONTENT_CAL_SECRET in Portal's .env.
+PORTAL_SECRET = os.environ.get("OXLET_PORTAL_SECRET", "").strip()
+PORTAL_URL = os.environ.get("OXLET_PORTAL_URL", "https://portal.oxletauto.co.th").rstrip("/")
+PORTAL_SSO = PORTAL_URL + "/content/calendar/"
+PORTAL_MARK = "!portal:"                     # pwhash of a Portal account: no password, can only come in through /sso
+SYSTEM_NAME = "ระบบ (Portal)"
+LOOPBACK = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 
 
 # ---------------------------------------------------------------- storage
@@ -132,6 +144,26 @@ def users():
         return [dict(r) for r in c.execute("select name, role, pwhash from users order by name")]
 
 
+def is_portal_user(u):
+    return str(u.get("pwhash", "")).startswith(PORTAL_MARK)
+
+
+def upsert_portal_user(c, username, name, role):
+    """Adds or updates the calendar account of one Portal user and returns the name it is shown under.
+    The Portal username is the key (kept in pwhash); the shown name is the Portal nickname, made unique if needed."""
+    mark = PORTAL_MARK + username
+    name = (name or username).strip()[:40] or username[:40]
+    taken = {r["name"]: r["pwhash"] for r in c.execute("select name, pwhash from users")}
+    if name in taken and taken[name] != mark:
+        name = ("%s (%s)" % (name, username))[:60]
+    row = c.execute("select name from users where pwhash = ?", (mark,)).fetchone()
+    if row:
+        c.execute("update users set name = ?, role = ? where pwhash = ?", (name, role, mark))
+    else:
+        c.execute("insert into users(name, role, pwhash) values(?, ?, ?)", (name, role, mark))
+    return name
+
+
 # ---------------------------------------------------------------- app
 init_db()
 app = Flask(__name__, static_folder=str(HERE / "static"), static_url_path="/static")
@@ -168,13 +200,30 @@ def is_local():
     return request.remote_addr in ("127.0.0.1", "::1", "::ffff:127.0.0.1") and host in ("127.0.0.1", "localhost", "::1")
 
 
+def portal_call():
+    """True for a server-to-server call from Portal: the shared secret, sent straight to this port from the same
+    machine (never through the public proxy, which always adds X-Forwarded-For)."""
+    key = request.headers.get("X-Portal-Key", "")
+    if not PORTAL_SECRET or not key or not hmac.compare_digest(key.encode(), PORTAL_SECRET.encode()):
+        return False
+    return request.remote_addr in LOOPBACK and not any(request.headers.get(h) for h in PROXY_HEADERS)
+
+
 def current():
     """Who is making this request, or None. With no users set up yet, this computer itself is the admin."""
+    if portal_call():
+        return {"name": SYSTEM_NAME, "role": "admin", "system": True}
     all_users = {u["name"]: u for u in users()}
     if not all_users:
-        return {"name": "local", "role": "admin"} if is_local() else None
+        return {"name": "local", "role": "admin"} if is_local() and not PORTAL_SECRET else None
+    pu = session.get("pu")                                # Portal account: follow the username, the nickname may change
+    if pu:
+        u = next((x for x in all_users.values() if x["pwhash"] == PORTAL_MARK + pu), None)
+        return {"name": u["name"], "role": u["role"]} if u else None
     name = session.get("user")
     u = all_users.get(name)
+    if u and is_portal_user(u):
+        return None
     return {"name": u["name"], "role": u["role"]} if u else None
 
 
@@ -213,16 +262,28 @@ h1{margin:0;font-size:20px}label{display:grid;gap:6px;font-size:13px;font-weight
 select,input{font:inherit;padding:11px 12px;border-radius:12px;border:1px solid #cfc2ee;background:#f3effc}
 button{font:inherit;font-weight:700;padding:12px;border:0;border-radius:12px;background:#6d3bdb;color:#fff;cursor:pointer}
 .err{color:#e0413a;font-size:13px;margin:0}.note{color:#6b6082;font-size:12.5px;margin:0}</style></head><body>
-<form method="post" action="/login"><h1>Oxlet Content Calendar</h1>__MSG__
-<label>ชื่อ<select name="name" required>__OPTS__</select></label>
+<form method="post" action="/login"><h1>Oxlet Content Calendar</h1>__MSG____PORTAL____FIELDS__</form></body></html>"""
+LOGIN_FIELDS = """<label>ชื่อ<select name="name" required>__OPTS__</select></label>
 <label>รหัสผ่าน<input type="password" name="password" required autocomplete="current-password"></label>
-<button type="submit">เข้าสู่ระบบ</button></form></body></html>"""
+<button type="submit">เข้าสู่ระบบ</button>"""
+LOGIN_PORTAL = """<a class="portal" href="__URL__">เข้าด้วยบัญชี Portal</a>
+<p class="note">ใช้ชื่อและสิทธิ์เดียวกับ Portal (portal.oxletauto.co.th)</p>"""
+
+
+def password_users():
+    return [u for u in users() if not is_portal_user(u)]
 
 
 def login_page(msg=""):
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace('"', "&quot;")
-    opts = "".join('<option value="%s">%s</option>' % (esc(u["name"]), esc(u["name"])) for u in users())
-    return LOGIN_HTML.replace("__OPTS__", opts).replace("__MSG__", '<p class="err">%s</p>' % msg if msg else "")
+    local = password_users()
+    opts = "".join('<option value="%s">%s</option>' % (esc(u["name"]), esc(u["name"])) for u in local)
+    portal = LOGIN_PORTAL.replace("__URL__", esc(PORTAL_SSO)) if PORTAL_SECRET else ""
+    fields = LOGIN_FIELDS.replace("__OPTS__", opts) if local or not PORTAL_SECRET else ""
+    html = LOGIN_HTML.replace("__PORTAL__", portal).replace("__FIELDS__", fields)
+    html = html.replace("</style>", ".portal{display:block;text-align:center;text-decoration:none;font-weight:700;padding:12px;"
+                        "border-radius:12px;background:#1d1433;color:#fff}</style>")
+    return html.replace("__MSG__", '<p class="err">%s</p>' % esc(msg) if msg else "")
 
 
 _fails = {}                                   # (address, name) -> [count, first_time]
@@ -231,6 +292,9 @@ FAIL_MAX, FAIL_WINDOW = 8, 600
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    if PORTAL_SECRET and not password_users():
+        # only Portal accounts: go straight to Portal, which signs the person in and sends them back to /sso
+        return redirect(PORTAL_SSO) if request.method == "GET" else (login_page("เข้าด้วยบัญชี Portal"), 400)
     if not users():
         return redirect("/") if is_local() else Response(
             "ยังไม่ได้ตั้งผู้ใช้ ให้ผู้ดูแลรัน: python manage.py adduser <ชื่อ> admin", 403, mimetype="text/plain; charset=utf-8")
@@ -242,7 +306,7 @@ def login():
         _fails.pop(k, None)
     if _fails.get(key, [0, 0])[0] >= FAIL_MAX:
         return login_page("ลองผิดหลายครั้งเกินไป รอ 10 นาทีแล้วลองใหม่"), 429
-    u = next((x for x in users() if x["name"] == name), None)
+    u = next((x for x in password_users() if x["name"] == name), None)
     if not u or not check_password_hash(u["pwhash"], pw):
         f = _fails.setdefault(key, [0, now])
         f[0] += 1
@@ -258,7 +322,55 @@ def login():
 @app.route("/logout")
 def logout():
     session.clear()
+    if PORTAL_SECRET and not password_users():
+        return login_page("ออกจากระบบแล้ว")         # not a redirect: /login would sign the person straight back in
     return redirect("/login")
+
+
+_sso_used = {}                                # token nonce -> expiry: each Portal link works once
+
+
+def verify_sso(token):
+    """Payload of a Portal sign-in token, or None. Token = base64url(json) + "." + hex HMAC-SHA256 of the first part."""
+    if not PORTAL_SECRET or token.count(".") != 1 or len(token) > 2000:
+        return None
+    b, sig = token.split(".")
+    good = hmac.new(PORTAL_SECRET.encode(), b.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig.encode(), good.encode()):
+        return None
+    try:
+        p = json.loads(base64.urlsafe_b64decode(b + "=" * (-len(b) % 4)).decode("utf8"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+    now = time.time()
+    if not isinstance(p, dict) or not isinstance(p.get("exp"), int) or not (now <= p["exp"] <= now + 300):
+        return None
+    if p.get("r") not in ROLES or not str(p.get("u") or "").strip() or not str(p.get("j") or ""):
+        return None
+    for k in [k for k, exp in _sso_used.items() if exp < now]:
+        _sso_used.pop(k, None)
+    if p["j"] in _sso_used:
+        return None
+    _sso_used[p["j"]] = p["exp"]
+    return p
+
+
+@app.route("/sso")
+def sso():
+    if not PORTAL_SECRET:
+        abort(404)
+    p = verify_sso(request.args.get("t", ""))
+    if not p:
+        return login_page("ลิงก์เข้าระบบหมดอายุหรือไม่ถูกต้อง กดเข้าจาก Portal อีกครั้ง"), 403
+    username = str(p["u"]).strip()[:150]
+    with connect() as c:
+        name = upsert_portal_user(c, username, str(p.get("n") or ""), p["r"])
+    session.clear()
+    session["user"] = name
+    session["pu"] = username
+    session.permanent = True
+    log_line("sso: %s (%s)" % (name, p["r"]))
+    return redirect("/")
 
 
 _page_cache = {"mtime": 0, "html": ""}
@@ -318,7 +430,42 @@ def api_profiles():
     ids = (request.get_json(silent=True) or {}).get("ids") or []
     names = {"u_" + u["name"]: u["name"] for u in users()}
     names["u_local"] = "local"
+    for i in ids:                                         # changes written by Portal's automatic jobs
+        if isinstance(i, str) and i.startswith("u_ระบบ") and len(i) <= 80:
+            names[i] = i[2:]
     return jsonify({i: {"name": names[i]} for i in ids if i in names})
+
+
+@app.route("/api/portal/users", methods=["PUT"])
+def api_portal_users():
+    """Portal sends the full list of people allowed in (same permission as Portal's content tab).
+    Listed people are added or updated; Portal accounts no longer listed are removed, which also ends their session."""
+    me = need("admin")
+    if not me.get("system"):
+        abort(403)
+    rows = (request.get_json(silent=True) or {}).get("users")
+    if not isinstance(rows, list) or not rows or len(rows) > 500:
+        return jsonify(error="invalid_argument", msg="users must be a non-empty list"), 400
+    keep, added, updated = set(), 0, 0
+    with connect() as c:
+        c.execute("begin immediate")
+        before = {r["pwhash"]: (r["name"], r["role"]) for r in c.execute("select name, role, pwhash from users")}
+        for r in rows:
+            u = str((r or {}).get("u") or "").strip()[:150]
+            role = (r or {}).get("r")
+            if not u or role not in ROLES:
+                continue
+            name = upsert_portal_user(c, u, str(r.get("n") or ""), role)
+            keep.add(PORTAL_MARK + u)
+            old = before.get(PORTAL_MARK + u)
+            added += old is None
+            updated += old is not None and old != (name, role)
+        gone = [h for h in before if h.startswith(PORTAL_MARK) and h not in keep]
+        for h in gone:
+            c.execute("delete from users where pwhash = ?", (h,))
+    if added or updated or gone:
+        log_line("portal users: +%d ~%d -%d" % (added, updated, len(gone)))
+    return jsonify(ok=True, added=added, updated=updated, removed=len(gone), total=len(keep))
 
 
 @app.route("/api/changes")
@@ -448,7 +595,7 @@ def jobs():
 
 
 def main():
-    if (BEHIND_PROXY or HOST not in ("127.0.0.1", "localhost", "::1")) and not users():
+    if (BEHIND_PROXY or HOST not in ("127.0.0.1", "localhost", "::1")) and not users() and not PORTAL_SECRET:
         raise SystemExit("ยังไม่มีผู้ใช้ จึงเปิดให้เครื่องอื่นเข้าไม่ได้ ให้รันก่อน: python manage.py adduser <ชื่อ> admin")
     threading.Thread(target=jobs, daemon=True).start()
     print("Oxlet Content Calendar: http://%s:%d  (data: %s)" % (HOST, PORT, DATA))
