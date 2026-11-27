@@ -1,0 +1,463 @@
+# -*- coding: utf-8 -*-
+"""Oxlet Content Calendar - Python server.
+
+Serves the existing single-file page (../index.html) and gives it a small document database of its own
+(SQLite) in place of the Claude runtime. The page is not rewritten: static/claude-shim.js provides the same
+calls the page already makes (collections, documents, live updates, who is signed in, saving a file).
+
+Run:  python app.py            (http://127.0.0.1:8000, open mode on this computer only until users are added)
+See README.md for users, data import, the Lead pull and deployment.
+"""
+import datetime
+import json
+import os
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+from flask import Flask, Response, abort, jsonify, redirect, request, send_from_directory, session
+from werkzeug.security import check_password_hash
+
+HERE = Path(__file__).resolve().parent
+DATA = Path(os.environ.get("OXLET_DATA", HERE / "data"))
+DATA.mkdir(parents=True, exist_ok=True)
+DB_FILE = DATA / "oxlet.sqlite"
+PAGE_FILE = Path(os.environ.get("OXLET_PAGE", HERE.parent / "index.html"))
+HOST = os.environ.get("OXLET_HOST", "127.0.0.1")
+PORT = int(os.environ.get("OXLET_PORT", "8000"))
+BKK = datetime.timezone(datetime.timedelta(hours=7))
+
+COL_RE = re.compile(r"^[a-z]{1,30}$")
+ID_RE = re.compile(r"^[A-Za-z0-9_\-.~:@+]{1,200}$")
+ADMIN_ONLY = {"config"}                      # same rule as on Claude: everyone reads, only admins write settings
+ROLES = ("viewer", "editor", "admin")
+
+
+# ---------------------------------------------------------------- storage
+class connect:
+    """with connect() as c: ...  commits on success, rolls back on error, and always closes the connection."""
+
+    def __enter__(self):
+        self.c = sqlite3.connect(DB_FILE, timeout=15)
+        self.c.row_factory = sqlite3.Row
+        self.c.execute("pragma journal_mode=wal")
+        self.c.execute("pragma synchronous=normal")
+        return self.c
+
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            if exc_type is None:
+                self.c.commit()
+            else:
+                self.c.rollback()
+        finally:
+            self.c.close()
+        return False
+
+
+def init_db():
+    with connect() as c:
+        c.executescript(
+            """
+            create table if not exists docs(col text not null, id text not null, body text not null,
+                                            seq integer not null, updated real not null, primary key(col, id));
+            create table if not exists log(seq integer primary key, col text not null, id text not null);
+            create table if not exists meta(k text primary key, v text not null);
+            create table if not exists users(name text primary key, role text not null, pwhash text not null);
+            insert or ignore into meta(k, v) values('seq', '0');
+            """
+        )
+
+
+def _next_seq(c, col, doc_id):
+    c.execute("update meta set v = cast(v as integer) + 1 where k = 'seq'")
+    seq = int(c.execute("select v from meta where k = 'seq'").fetchone()[0])
+    c.execute("insert into log(seq, col, id) values(?, ?, ?)", (seq, col, doc_id))
+    c.execute("delete from log where seq < ?", (seq - 5000,))
+    return seq
+
+
+def get_doc(col, doc_id):
+    with connect() as c:
+        r = c.execute("select body from docs where col = ? and id = ?", (col, doc_id)).fetchone()
+    return json.loads(r["body"]) if r else None
+
+
+def set_doc(col, doc_id, data, merge=False):
+    """Replace a document, or merge top-level fields into it. Returns the stored document."""
+    with connect() as c:
+        c.execute("begin immediate")
+        if merge:
+            r = c.execute("select body from docs where col = ? and id = ?", (col, doc_id)).fetchone()
+            cur = json.loads(r["body"]) if r else {}
+            cur.update(data)
+            data = cur
+        seq = _next_seq(c, col, doc_id)
+        c.execute(
+            "insert into docs(col, id, body, seq, updated) values(?, ?, ?, ?, ?) "
+            "on conflict(col, id) do update set body = excluded.body, seq = excluded.seq, updated = excluded.updated",
+            (col, doc_id, json.dumps(data, ensure_ascii=False), seq, time.time()),
+        )
+    return data
+
+
+def delete_doc(col, doc_id):
+    with connect() as c:
+        c.execute("begin immediate")
+        _next_seq(c, col, doc_id)
+        c.execute("delete from docs where col = ? and id = ?", (col, doc_id))
+
+
+def list_col(col):
+    with connect() as c:
+        rows = c.execute("select id, body from docs where col = ? order by id", (col,)).fetchall()
+        seq = int(c.execute("select v from meta where k = 'seq'").fetchone()[0])
+    return [{"id": r["id"], "data": json.loads(r["body"])} for r in rows], seq
+
+
+def all_docs():
+    with connect() as c:
+        rows = c.execute("select col, id, body from docs order by col, id").fetchall()
+    out = {}
+    for r in rows:
+        out.setdefault(r["col"], {})[r["id"]] = json.loads(r["body"])
+    return out
+
+
+def users():
+    with connect() as c:
+        return [dict(r) for r in c.execute("select name, role, pwhash from users order by name")]
+
+
+# ---------------------------------------------------------------- app
+init_db()
+app = Flask(__name__, static_folder=str(HERE / "static"), static_url_path="/static")
+_key = DATA / "secret.key"
+if not _key.exists():
+    _key.write_text(secrets.token_hex(32), encoding="utf8")
+app.secret_key = _key.read_text(encoding="utf8").strip()
+app.config.update(
+    MAX_CONTENT_LENGTH=4 * 1024 * 1024,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("OXLET_HTTPS", "") == "1",
+    PERMANENT_SESSION_LIFETIME=datetime.timedelta(days=30),
+)
+
+
+BEHIND_PROXY = os.environ.get("OXLET_PROXY", "") == "1"      # set to 1 when Nginx/Caddy sits in front
+PROXY_HEADERS = ("X-Forwarded-For", "X-Real-IP", "Forwarded", "X-Forwarded-Host", "X-Forwarded-Proto")
+
+
+def client_ip():
+    if BEHIND_PROXY:
+        xff = request.headers.get("X-Forwarded-For", "")
+        if xff:
+            return xff.split(",")[-1].strip()            # the address our own proxy saw
+    return request.remote_addr or "?"
+
+
+def is_local():
+    """True only for a browser on this very computer talking to the server directly (never through a proxy)."""
+    if BEHIND_PROXY or any(request.headers.get(h) for h in PROXY_HEADERS):
+        return False
+    host = (request.host or "").rsplit(":", 1)[0].strip("[]").lower()
+    return request.remote_addr in ("127.0.0.1", "::1", "::ffff:127.0.0.1") and host in ("127.0.0.1", "localhost", "::1")
+
+
+def current():
+    """Who is making this request, or None. With no users set up yet, this computer itself is the admin."""
+    all_users = {u["name"]: u for u in users()}
+    if not all_users:
+        return {"name": "local", "role": "admin"} if is_local() else None
+    name = session.get("user")
+    u = all_users.get(name)
+    return {"name": u["name"], "role": u["role"]} if u else None
+
+
+def need(role="viewer"):
+    me = current()
+    if not me:
+        abort(401)
+    if ROLES.index(me["role"]) < ROLES.index(role):
+        abort(403)
+    return me
+
+
+@app.before_request
+def guard_writes():
+    # state-changing calls must come from the page's own script (custom header), not from another site's form
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.path.startswith("/api/"):
+        if request.headers.get("X-Oxlet") != "1":
+            abort(400)
+
+
+@app.after_request
+def security_headers(r):
+    r.headers.setdefault("X-Frame-Options", "DENY")
+    r.headers.setdefault("X-Content-Type-Options", "nosniff")
+    r.headers.setdefault("Referrer-Policy", "same-origin")
+    if request.path.startswith("/api/"):
+        r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+LOGIN_HTML = """<!doctype html><html lang="th"><head><meta charset="utf8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oxlet Content Calendar</title><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;background:linear-gradient(135deg,#efe7ff,#fbf0fb);color:#1d1433}
+form{background:#fff;padding:28px;border-radius:20px;box-shadow:0 20px 60px rgba(90,50,170,.18);width:min(360px,calc(100vw - 32px));display:grid;gap:14px}
+h1{margin:0;font-size:20px}label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#4a3f63}
+select,input{font:inherit;padding:11px 12px;border-radius:12px;border:1px solid #cfc2ee;background:#f3effc}
+button{font:inherit;font-weight:700;padding:12px;border:0;border-radius:12px;background:#6d3bdb;color:#fff;cursor:pointer}
+.err{color:#e0413a;font-size:13px;margin:0}.note{color:#6b6082;font-size:12.5px;margin:0}</style></head><body>
+<form method="post" action="/login"><h1>Oxlet Content Calendar</h1>__MSG__
+<label>ชื่อ<select name="name" required>__OPTS__</select></label>
+<label>รหัสผ่าน<input type="password" name="password" required autocomplete="current-password"></label>
+<button type="submit">เข้าสู่ระบบ</button></form></body></html>"""
+
+
+def login_page(msg=""):
+    esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace('"', "&quot;")
+    opts = "".join('<option value="%s">%s</option>' % (esc(u["name"]), esc(u["name"])) for u in users())
+    return LOGIN_HTML.replace("__OPTS__", opts).replace("__MSG__", '<p class="err">%s</p>' % msg if msg else "")
+
+
+_fails = {}                                   # (address, name) -> [count, first_time]
+FAIL_MAX, FAIL_WINDOW = 8, 600
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if not users():
+        return redirect("/") if is_local() else Response(
+            "ยังไม่ได้ตั้งผู้ใช้ ให้ผู้ดูแลรัน: python manage.py adduser <ชื่อ> admin", 403, mimetype="text/plain; charset=utf-8")
+    if request.method == "GET":
+        return login_page()
+    name, pw = request.form.get("name", "")[:60], request.form.get("password", "")[:200]
+    now, key = time.time(), (client_ip(), name)
+    for k in [k for k, v in _fails.items() if now - v[1] > FAIL_WINDOW]:
+        _fails.pop(k, None)
+    if _fails.get(key, [0, 0])[0] >= FAIL_MAX:
+        return login_page("ลองผิดหลายครั้งเกินไป รอ 10 นาทีแล้วลองใหม่"), 429
+    u = next((x for x in users() if x["name"] == name), None)
+    if not u or not check_password_hash(u["pwhash"], pw):
+        f = _fails.setdefault(key, [0, now])
+        f[0] += 1
+        time.sleep(0.4)
+        return login_page("ชื่อหรือรหัสผ่านไม่ถูกต้อง"), 401
+    _fails.pop(key, None)
+    session.clear()
+    session["user"] = name
+    session.permanent = True
+    return redirect("/")
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect("/login")
+
+
+_page_cache = {"mtime": 0, "html": ""}
+
+
+@app.route("/")
+def page():
+    if not current():
+        return redirect("/login")
+    m = PAGE_FILE.stat().st_mtime
+    if _page_cache["mtime"] != m:
+        body = PAGE_FILE.read_text(encoding="utf8")
+        _page_cache["html"] = (
+            '<!doctype html><html lang="th"><head><meta charset="utf8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+            '<style>html,body{margin:0}</style></head><body>'
+            '<script src="/static/claude-shim.js?v=%d"></script>' % int((HERE / "static" / "claude-shim.js").stat().st_mtime)
+            + body + "</body></html>"
+        )
+        _page_cache["mtime"] = m
+    r = Response(_page_cache["html"], mimetype="text/html; charset=utf-8")
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.route("/data.json")
+def legacy_data():
+    need()
+    return Response(status=204)
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return Response(status=204)
+
+
+# ---------------------------------------------------------------- API
+@app.errorhandler(401)
+def e401(_):
+    return jsonify(error="unauthenticated"), 401
+
+
+@app.errorhandler(403)
+def e403(_):
+    return jsonify(error="permission_denied"), 403
+
+
+@app.route("/api/me")
+def api_me():
+    me = need()
+    return jsonify(id="u_" + me["name"], name=me["name"], role=me["role"], openMode=not users())
+
+
+@app.route("/api/profiles", methods=["POST"])
+def api_profiles():
+    need()
+    ids = (request.get_json(silent=True) or {}).get("ids") or []
+    names = {"u_" + u["name"]: u["name"] for u in users()}
+    names["u_local"] = "local"
+    return jsonify({i: {"name": names[i]} for i in ids if i in names})
+
+
+@app.route("/api/changes")
+def api_changes():
+    need()
+    try:
+        since = int(request.args.get("since", "-1"))
+    except ValueError:
+        since = -1
+    with connect() as c:
+        seq = int(c.execute("select v from meta where k = 'seq'").fetchone()[0])
+        if since < 0 or since >= seq:
+            return jsonify(seq=seq, cols=[])
+        oldest = c.execute("select min(seq) from log").fetchone()[0]
+        if oldest is None or since < oldest - 1:          # too far behind the change log: reload everything
+            return jsonify(seq=seq, cols=["*"])
+        cols = [r[0] for r in c.execute("select distinct col from log where seq > ?", (since,))]
+    return jsonify(seq=seq, cols=cols)
+
+
+@app.route("/api/col/<col>")
+def api_col(col):
+    need()
+    if not COL_RE.match(col):
+        abort(404)
+    docs, seq = list_col(col)
+    return jsonify(docs=docs, seq=seq)
+
+
+@app.route("/api/doc/<col>/<doc_id>", methods=["GET", "PUT", "PATCH", "DELETE"])
+def api_doc(col, doc_id):
+    if not COL_RE.match(col) or not ID_RE.match(doc_id):
+        abort(404)
+    if request.method == "GET":
+        need()
+        d = get_doc(col, doc_id)
+        return jsonify(exists=d is not None, data=d)
+    need("admin" if col in ADMIN_ONLY else "editor")
+    if request.method == "DELETE":
+        delete_doc(col, doc_id)
+        return jsonify(ok=True)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="invalid_argument"), 400
+    stored = set_doc(col, doc_id, data, merge=request.method == "PATCH")
+    return jsonify(ok=True, data=stored)
+
+
+@app.route("/api/export")
+def api_export():
+    need("admin")
+    name = "oxlet-export-%s.json" % datetime.datetime.now(BKK).strftime("%Y%m%d-%H%M")
+    r = Response(json.dumps(all_docs(), ensure_ascii=False, indent=1), mimetype="application/json; charset=utf-8")
+    r.headers["Content-Disposition"] = 'attachment; filename="%s"' % name
+    return r
+
+
+@app.route("/api/lead/pull", methods=["POST"])
+def api_lead_pull():
+    need("admin")
+    return jsonify(run_lead_pull())
+
+
+# ---------------------------------------------------------------- background jobs
+def log_line(text):
+    with open(DATA / "server.log", "a", encoding="utf8") as f:
+        f.write("%s %s\n" % (datetime.datetime.now(BKK).strftime("%Y-%m-%d %H:%M:%S"), text))
+
+
+_lead_lock = threading.Lock()
+
+
+def run_lead_pull():
+    """Reads this month's leads from the company database (read-only) and stores them for the Dashboard."""
+    if not _lead_lock.acquire(blocking=False):
+        return {"ok": False, "msg": "กำลังดึงอยู่แล้ว"}
+    try:
+        import lead
+        msg = lead.pull(get_doc, set_doc)
+        res = {"ok": msg.startswith(("OK", "SKIP")), "msg": msg}
+    except Exception as e:                               # never let a pull problem take the site down
+        res = {"ok": False, "msg": "ERROR %s: %s" % (type(e).__name__, e)}
+    finally:
+        _lead_lock.release()
+    log_line("lead pull: " + res["msg"])
+    try:
+        set_doc("sync", "leadjob", {"at": int(time.time() * 1000), "ok": res["ok"], "msg": res["msg"][:300]})
+    except Exception:
+        pass
+    return res
+
+
+def backup_now():
+    """One copy of the whole database per day in data/backups (kept 60 days)."""
+    d = DATA / "backups"
+    d.mkdir(exist_ok=True)
+    target = d / ("oxlet-%s.sqlite" % datetime.datetime.now(BKK).strftime("%Y%m%d"))
+    if target.exists():
+        return False
+    src = sqlite3.connect(DB_FILE)
+    dst = sqlite3.connect(target)
+    with dst:
+        src.backup(dst)
+    dst.close()
+    src.close()
+    old = sorted(d.glob("oxlet-*.sqlite"))[:-60]
+    for f in old:
+        f.unlink()
+    log_line("backup written: " + target.name)
+    return True
+
+
+def jobs():
+    last_slot = None
+    while True:
+        try:
+            now = datetime.datetime.now(BKK)
+            backup_now()
+            slot = (now.date(), now.hour, now.minute // 30)
+            # every half hour from 08:00 to 23:30 Bangkok time, like the old scheduled task
+            if os.environ.get("OXLET_LEAD_PULL", "1") == "1" and 8 <= now.hour <= 23 and slot != last_slot and now.minute % 30 < 5:
+                last_slot = slot
+                run_lead_pull()
+        except Exception as e:
+            log_line("job error: %s: %s" % (type(e).__name__, e))
+        time.sleep(60)
+
+
+def main():
+    if (BEHIND_PROXY or HOST not in ("127.0.0.1", "localhost", "::1")) and not users():
+        raise SystemExit("ยังไม่มีผู้ใช้ จึงเปิดให้เครื่องอื่นเข้าไม่ได้ ให้รันก่อน: python manage.py adduser <ชื่อ> admin")
+    threading.Thread(target=jobs, daemon=True).start()
+    print("Oxlet Content Calendar: http://%s:%d  (data: %s)" % (HOST, PORT, DATA))
+    try:
+        from waitress import serve
+        serve(app, host=HOST, port=PORT, threads=8)
+    except ImportError:
+        app.run(host=HOST, port=PORT, threaded=True, debug=False)
+
+
+if __name__ == "__main__":
+    main()

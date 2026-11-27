@@ -1,0 +1,9 @@
+# ข้อมูลจริงที่เซิร์ฟเวอร์สร้างเอง ห้ามขึ้น git (ดู server/README.md)
+server/data/oxlet.sqlite*
+server/data/backups/
+server/data/secret.key
+server/data/server.log
+# ค่าเชื่อมต่อฐานข้อมูลบริษัท
+db-bridge/.env
+__pycache__/
+*.pyc
