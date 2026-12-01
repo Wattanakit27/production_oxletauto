@@ -157,6 +157,40 @@ ck("plan import: an older row's team note is kept", "note" not in _got and _got.
 e.patch("/api/doc/clips/" + _rid(_d1, 0), json={"plate": "9ทท9999"}, headers=H)
 r = a.post("/api/plan/import", json=PLAN, headers=H).get_json()
 ck("plan import: a row whose plates the team edited is left alone", r["kept"] == 2 and a.get("/api/doc/clips/" + _rid(_d1, 0)).get_json()["data"]["plate"] == "9ทท9999")
+# ---- month plan (every channel, shoot dates), applied by manage.py import-plans
+_m = _d1[:7]
+_mid = lambda d, i: "m%s%s-%d" % (d[5:7], d[8:10], i)
+MP = {"month": _m, "rows": [{"id": _mid(_d1, 0), "shoot": _d1, "ch": "A", "type": "ขาย", "model": "Jazz", "plate": "1กก1, 2ขข2, 3คค3", "note": "n", "host": "แซน", "count": 3},
+                            {"id": _mid(_d1, 1), "shoot": _d1, "ch": "A", "type": "ขายป้ายทะเบียน", "model": "", "plate": "", "note": "", "host": "", "count": None}],
+      "lives": [{"date": _d1, "ch": "A", "model": "Jazz", "note": "ไลฟ์"}]}
+if _d2[:7] == _m:
+    _sdb = lambda: ({d["id"]: d["data"] for d in app.list_col("clips")[0]}, {d["id"]: d["data"] for d in app.list_col("lives")[0]})
+    _run = lambda P, today="2000-01-01": _pr.apply_month(*(_pr.clean_month(P, ["A", "B"]) + _sdb() + (app.set_doc, app.delete_doc, today)))
+    app.set_doc("clips", "s%s%s-7" % (_d1[5:7], _d1[8:10]), {"ch": "A", "type": "ขาย", "model": "Old", "plate": "", "story": "", "hook": "", "status": "รอถ่าย", "date": _d1,
+                                                              "auto": {"type": "ขาย", "model": "Old", "plate": "", "story": ""}})
+    _before = len(app.list_col("clips")[0])
+    r = _run(MP)
+    row = app.get_doc("clips", _mid(_d1, 0))
+    ck("month plan: rows added with shoot date, no post date, plates in the plate field", r[0] == 2 and row["shoot"] == _d1 and row["date"] == "" and row["plate"] == "1กก1, 2ขข2, 3คค3" and row["count"] == 3 and row["host"] == "แซน" and row["hook"] == "")
+    ck("month plan: untouched old round rows of the month are removed, touched ones stay", r[3] >= 1 and app.get_doc("clips", "s%s%s-7" % (_d1[5:7], _d1[8:10])) is None
+       and app.get_doc("clips", _rid(_d2, 1)) is not None)
+    ck("month plan: the live is added once", r[4] == 1 and _run(MP)[4] == 0 and _run(MP)[:2] == (0, 0))
+    MP2 = _json.loads(_json.dumps(MP)); MP2["rows"][0].update(model="City", plate="9ทท9"); MP2["rows"].pop()
+    app.set_doc("clips", _mid(_d1, 1), {"hook": "ทีมใส่แล้ว"}, True)
+    r = _run(MP2)
+    ck("month plan: an untouched row follows the new plan; a row with a Hook that left the plan stays", r[1] == 1 and app.get_doc("clips", _mid(_d1, 0))["model"] == "City" and app.get_doc("clips", _mid(_d1, 1)) is not None)
+    app.set_doc("clips", _mid(_d1, 0), {"plate": "ทีมแก้"}, True)
+    ck("month plan: a row the team edited is left alone", _run(MP)[2] >= 1 and app.get_doc("clips", _mid(_d1, 0))["plate"] == "ทีมแก้")
+    ck("month plan: a row whose shoot day has passed is left alone", _run(MP2, "9999-01-01")[1] == 0)
+    for _bad in (dict(MP, month="x"), dict(MP, rows=[dict(MP["rows"][0], ch="ไม่มี")]), dict(MP, rows=[dict(MP["rows"][0], id="s0101-1")]), dict(MP, rows=[dict(MP["rows"][0], type="")])):
+        try:
+            _pr.clean_month(_bad, ["A", "B"]); ck("month plan: refuses a bad file", False)
+        except ValueError:
+            pass
+    ck("month plan: bad files are refused", True)
+    for _i in (_mid(_d1, 0), _mid(_d1, 1)):
+        app.delete_doc("clips", _i)
+    app.delete_doc("lives", "ml" + _d1[5:7] + _d1[8:10])
 bad = lambda **k: a.post("/api/plan/import", json=dict(PLAN, **k), headers=H).status_code
 ck("plan import: refuses an unknown channel, a foreign row id, and oversized text", bad(channel="ไม่มีช่องนี้") == 400 and bad(rows=[dict(PLAN["rows"][0], id="row1")]) == 400
    and bad(rows=[dict(PLAN["rows"][0], plate="x" * 121)]) == 400 and bad(rows=[]) == 400 and a.get("/api/doc/clips/row1").get_json()["data"]["type"] == "ขาย")

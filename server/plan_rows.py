@@ -80,3 +80,101 @@ def apply(rows, channel, have, set_doc, today, by="u_local"):
             set_doc("clips", r["id"], new, True)
             refreshed += 1
     return added, refreshed, kept
+
+
+# ---- the month plan: every channel in one file (plans/month-YYYY-MM.json), dates are SHOOT dates
+MONTH_ID_RE = re.compile(r"^m\d{4}-\d{1,3}$")
+MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
+MONTH_LIMITS = {"type": 40, "model": 60, "plate": 120, "note": 600, "host": 40}
+MONTH_MAX_ROWS = 400
+
+
+def _mine(cur):
+    """True while a planned row is still exactly what the planner wrote and nobody has started on it (any date)."""
+    a = cur.get("auto")
+    if not isinstance(a, dict):
+        return False
+    return ((cur.get("story") or "") == (a.get("story") or "") and (cur.get("plate") or "") == (a.get("plate") or "")
+            and (cur.get("model") or "") == (a.get("model") or "") and cur.get("type") == a.get("type")
+            and not (cur.get("hook") or "").strip() and not cur.get("shot") and (cur.get("status") or "") in ("", "รอถ่าย"))
+
+
+def clean_month(payload, channels):
+    """Checks a month plan. Returns (month, rows, lives) or raises ValueError with a short reason."""
+    if not isinstance(payload, dict) or not isinstance(payload.get("rows"), list) or not MONTH_RE.match(str(payload.get("month") or "")):
+        raise ValueError("not a month plan file")
+    month = payload["month"]
+    if not payload["rows"] or len(payload["rows"]) > MONTH_MAX_ROWS:
+        raise ValueError("no rows, or too many rows")
+    rows, seen = [], set()
+    for r in payload["rows"]:
+        if not isinstance(r, dict):
+            raise ValueError("bad row")
+        rid, shoot, ch = str(r.get("id") or ""), str(r.get("shoot") or ""), str(r.get("ch") or "")
+        if not MONTH_ID_RE.match(rid) or not DATE_RE.match(shoot) or rid in seen or shoot[:7] != month or rid[1:5] != shoot[5:7] + shoot[8:10]:
+            raise ValueError("bad row id or date")
+        if ch not in channels:
+            raise ValueError("unknown channel")
+        seen.add(rid)
+        row = {"id": rid, "shoot": shoot, "ch": ch}
+        for k, n in MONTH_LIMITS.items():
+            v = r.get(k) or ""
+            if not isinstance(v, str) or len(v) > n:
+                raise ValueError("bad " + k)
+            row[k] = v
+        if not row["type"]:
+            raise ValueError("a row needs a topic")
+        c = r.get("count")
+        row["count"] = c if isinstance(c, int) and 1 <= c <= 9 else None
+        rows.append(row)
+    lives = []
+    for l in payload.get("lives") or []:
+        if (not isinstance(l, dict) or not DATE_RE.match(str(l.get("date") or "")) or l.get("ch") not in channels or str(l["date"])[:7] != month
+                or any(not isinstance(l.get(k) or "", str) or len(l.get(k) or "") > 300 for k in ("model", "note")) or len(lives) >= 40):
+            raise ValueError("bad live row")
+        lives.append({"id": "ml" + l["date"][5:7] + l["date"][8:10], "date": l["date"], "ch": l["ch"], "model": l.get("model") or "", "note": l.get("note") or ""})
+    return month, rows, lives
+
+
+def apply_month(month, rows, lives, have, have_lives, set_doc, delete_doc, today, by="u_planner"):
+    """Puts a month plan on the calendar. New rows are added; a row nobody touched and whose shoot day has not passed
+    follows the plan; anything else is left alone. Planner rows that are no longer in the plan (rows of this month from
+    an earlier month plan, and the sale-round rows this replaces) are removed, but only while nobody has touched them.
+    Returns (added, refreshed, left alone, removed, lives added)."""
+    now, added, refreshed, kept, removed = int(time.time() * 1000), 0, 0, 0, 0
+    ids = {r["id"] for r in rows}
+    for r in rows:
+        auto = {"plate": r["plate"], "story": "", "model": r["model"], "type": r["type"], "note": r["note"]}
+        cur = have.get(r["id"])
+        if cur is None:
+            doc = {"date": "", "shoot": r["shoot"], "ch": r["ch"], "type": r["type"], "model": r["model"], "plate": r["plate"], "hook": "", "story": "", "cta": "",
+                   "host": r["host"], "owner": "", "note": r["note"], "status": "รอถ่าย", "shot": False, "cam": "", "posts": {}, "auto": auto,
+                   "createdAt": now, "updatedAt": now, "updatedBy": by}
+            if r["count"]:
+                doc["count"] = r["count"]
+            set_doc("clips", r["id"], doc)
+            added += 1
+        elif not (_mine(cur) and cur.get("ch") == r["ch"] and (cur.get("shoot") or cur.get("date") or "") >= today):
+            kept += 1
+        elif (cur.get("plate") or "", cur.get("model") or "", cur.get("type")) != (r["plate"], r["model"], r["type"]):
+            a, note = cur["auto"], cur.get("note") or ""
+            new = {"type": r["type"], "model": r["model"], "plate": r["plate"], "auto": auto, "updatedAt": now, "updatedBy": by}
+            if note == (a.get("note") or "") or not note.strip():
+                new["note"] = r["note"]
+            if r["count"]:
+                new["count"] = r["count"]
+            set_doc("clips", r["id"], new, True)
+            refreshed += 1
+    mm = month[5:7]
+    for cid, cur in have.items():
+        old_round, old_month = bool(re.match(r"^s%s\d\d-\d{1,2}$" % mm, cid)), bool(MONTH_ID_RE.match(cid)) and cid[1:3] == mm and cid not in ids
+        if (old_round or old_month) and _mine(cur) and (old_round or (cur.get("shoot") or "") >= today):
+            delete_doc("clips", cid)
+            removed += 1
+    live_added = 0
+    for l in lives:
+        if l["id"] not in have_lives and not any(x.get("date") == l["date"] and x.get("ch") == l["ch"] for x in have_lives.values()):
+            set_doc("lives", l["id"], {"date": l["date"], "time": "", "ch": l["ch"], "host": "", "model": l["model"], "plate": "", "note": l["note"],
+                                       "createdAt": now, "updatedAt": now, "updatedBy": by})
+            live_added += 1
+    return added, refreshed, kept, removed, live_added

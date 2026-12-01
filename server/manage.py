@@ -114,7 +114,8 @@ def pull_plan(since=None):
 
 
 def import_plans(folder):
-    """plans/plan-*.json = planned sale-channel rows; plans/weekly.json = the weekly topic guide.
+    """plans/plan-*.json = planned sale-channel rows; plans/month-*.json = the month plan of every channel (shoot dates);
+    plans/weekly.json = the weekly topic guide.
     A file is applied once per content (remembered in the database). The weekly guide is replaced only while it is
     still the one that came from a file: once an admin edits it on the web, the web's version is kept."""
     import datetime
@@ -132,7 +133,7 @@ def import_plans(folder):
     today = datetime.datetime.now(plan_week.BKK).date().isoformat()
     channels = (app.get_doc("config", "main") or {}).get("channels") or []
     done = 0
-    for f in sorted(root.glob("plan-*.json")) + [x for x in [root / "weekly.json"] if x.exists()]:
+    for f in sorted(root.glob("plan-*.json")) + sorted(root.glob("month-*.json")) + [x for x in [root / "weekly.json"] if x.exists()]:
         raw = f.read_bytes()
         sha = hashlib.sha256(raw).hexdigest()
         if seen.get("plans:" + f.name) == sha:
@@ -150,6 +151,12 @@ def import_plans(folder):
                     print("weekly.json: weekly topics set for %d channels" % len(topics))
                 else:
                     print("weekly.json: kept the topics edited on the web")
+            elif f.name.startswith("month-"):
+                month, rows, lives = plan_rows.clean_month(j, channels)
+                have = {d["id"]: d["data"] for d in app.list_col("clips")[0]}
+                have_lives = {d["id"]: d["data"] for d in app.list_col("lives")[0]}
+                print("%s: %d rows, added %d, refreshed %d, left alone %d, removed %d, lives added %d" % (
+                    (f.name, len(rows)) + plan_rows.apply_month(month, rows, lives, have, have_lives, app.set_doc, app.delete_doc, today, "u_planner")))
             else:
                 channel, rows = plan_rows.clean(j, channels)
                 have = {d["id"]: d["data"] for d in app.list_col("clips")[0]}
