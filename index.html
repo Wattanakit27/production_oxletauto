@@ -199,6 +199,13 @@ input[type=search]{font:inherit;color:inherit;background:var(--glass-strong);bor
 .pill-x:hover{background:var(--bad);color:#fff}
 @media (hover:hover){.pill:hover .pill-x,.pill:focus-visible .pill-x{display:grid}}
 body.dragging .pill-x{display:none !important}
+.card-x{flex:none;display:grid;place-items:center;width:22px;height:22px;margin:-3px -3px -3px 0;border-radius:50%;font-size:16px;line-height:1;font-weight:700;color:var(--bad);background:var(--glass-strong);cursor:pointer}
+.card-x:hover{background:var(--bad);color:#fff}
+body.dragging .card-x{visibility:hidden}
+.qst{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.qst-b{padding:6px 12px;border-radius:999px;font-size:13px;border:1px solid var(--glass-edge);background:var(--glass-strong);color:var(--fg);opacity:.75}
+.qst-b[aria-pressed="true"]{opacity:1;font-weight:700;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.qst-b:disabled{cursor:progress}
 .toast.act{pointer-events:auto}
 .toast-undo{margin-left:10px;border:0;border-radius:999px;padding:3px 12px;font:inherit;font-weight:700;cursor:pointer;background:var(--accent);color:#fff}
 .st{width:7px;height:7px;border-radius:50%;flex:none;margin-right:2px}
@@ -1605,7 +1612,7 @@ function renderCalendar(list, anim){
 }
 function cardBtn(x){
   return `<button class="card glass" data-clip="${esc(x.id)}" data-drag="${esc(x.id)}" data-kind="clip" style="--c:${chColor(x.ch)}"><div class="h"><div style="min-width:0"><div class="ttl">${esc([x.type,x.model].filter(Boolean).join(" · ") || "คลิป")}</div>
-    <div class="meta">${esc(x.ch)}${x.plate?" · "+esc(x.plate):""}</div></div><span class="badge s-${stCls(x.status||"")}">${esc(stLabel(x.status))}</span></div>
+    <div class="meta">${esc(x.ch)}${x.plate?" · "+esc(x.plate):""}</div></div><span class="badge s-${stCls(x.status||"")}">${esc(stLabel(x.status))}</span>${canWrite ? `<span class="card-x" data-qdel="${esc(x.id)}" data-kind="clip" role="button" aria-label="ลบคลิปนี้" title="ลบ (กดเลิกทำได้)">×</span>` : ""}</div>
     ${x.hook?`<div class="meta" style="color:var(--fg);margin-top:6px">${esc(x.hook.length>110?x.hook.slice(0,110)+"…":x.hook)}</div>`:""}</button>`;
 }
 
@@ -1615,6 +1622,7 @@ function whoLine(x){ return x.updatedBy ? `<div class="who" data-who="${esc(x.up
 function clipDetail(x){
   return (PS.on && (x.shoot || x.date) ? `<div id="psAnchor" data-id="${esc(x.id)}" hidden></div>` : "") + `<div class="card glass" style="--c:${chColor(x.ch)}"><div class="h"><div class="ttl">${esc(x.ch)}</div><span class="badge s-${stCls(x.status||"")}">${esc(stLabel(x.status))}</span></div>
     <div class="meta">ถ่าย ${fmt(x.shoot)}${x.shot?" (ถ่ายแล้ว)":""}${x.cam?" · ถ่ายด้วย "+esc(x.cam):""} · โพสต์ ${fmt(x.date)}</div>
+    ${canWrite && db ? `<div class="qst" role="group" aria-label="สถานะ">${STATUSES.map(s => `<button type="button" class="qst-b s-${stCls(s)}" data-qst="${esc(s)}" data-id="${esc(x.id)}" aria-pressed="${(x.status || "") === s}">${esc(s)}</button>`).join("")}</div>` : ""}
     <dl class="fields">${F("หัวข้อคลิป",x.type)}${F("รุ่นรถ",x.model)}${F("ทะเบียนรถ",x.plate,"plate")}${F("HOOK",x.hook)}${F("เนื้อหา (STORY)",x.story)}${F("CTA",x.cta)}${F("พิธีกร",x.host)}${F("ผู้ดูแล",x.owner)}${x.note?F("หมายเหตุ",x.note):""}</dl>
     ${platBlock(x)}${qMove("clip", x)}${whoLine(x)}${canWrite?`<div class="actions" style="margin-top:12px"><button class="btn primary" data-edit-clip="${esc(x.id)}">แก้ไข</button><button class="btn danger" data-qdel="${esc(x.id)}" data-kind="clip">ลบ</button><button class="btn" data-dup-clip="${esc(x.id)}">คัดลอกเป็นคลิปใหม่</button></div>`:""}</div>`;
 }
@@ -1636,6 +1644,17 @@ async function togglePost(btn){
     if(cnt) cnt.textContent = blk.querySelectorAll('.pchip[aria-pressed="true"]').length + "/" + PLATFORMS.length;
   }catch(e){ btn.setAttribute("aria-pressed", String(!on)); btn.querySelector(".ck").textContent = on ? "" : "✓"; toast(dbErr(e)); }
   btn.disabled = false;
+}
+/* เปลี่ยนสถานะได้จากหน้ารายละเอียดเลย ไม่ต้องกดแก้ไข · กดสถานะเดิมซ้ำ = เอาสถานะออก */
+async function quickStatus(btn){
+  const id = btn.dataset.id, x = clips.find(c => c.id === id); if(!x || !db || !canWrite) return;
+  const was = x.status || "", to = was === btn.dataset.qst ? "" : btn.dataset.qst, box = btn.closest(".qst");
+  const paint = s => { box.querySelectorAll("[data-qst]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.qst === s)));
+    const bd = box.closest(".card").querySelector(".h .badge"); if(bd){ bd.className = "badge s-" + stCls(s); bd.textContent = stLabel(s); } };
+  box.querySelectorAll("button").forEach(b => b.disabled = true); x.status = to; paint(to);
+  try{ await withRetry(() => db.collection("clips").doc(id).update({status:to, updatedBy:myId, updatedAt:Date.now()})); quiet(); render(); }
+  catch(e){ x.status = was; if(box.isConnected) paint(was); toast(dbErr(e)); }
+  box.querySelectorAll("button").forEach(b => b.disabled = false);
 }
 /* ย้ายวันได้จากหน้ารายละเอียดเลย (ใช้แทนการลากบนมือถือ) */
 function qMove(kind, x){
@@ -2680,6 +2699,7 @@ document.addEventListener("click", e => {
   if(qd){ e.preventDefault(); quickDelete(qd.dataset.kind, qd.dataset.qdel); return; }
   const t = e.target.closest("button, .scrim"); if(!t) return;
   const ds = t.dataset;
+  if(ds.qst !== undefined){ quickStatus(t); return; }
   if(ds.tab){ S.tab = ds.tab; closeDrawer(); render(); savePrefs(); return; }
   if(ds.lr){ setLeadRange(ds.lr); return; }
   if(ds.lm){ const md = allLeadDays().filter(x => x.d.slice(0,7) === ds.lm); if(md.length){ LR.from = md[0].d; LR.to = md[md.length-1].d; } renderLead(); return; }
