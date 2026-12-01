@@ -130,6 +130,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .chip[aria-pressed="true"] .n{color:inherit;opacity:.7}
 .seg{display:inline-flex;border:1px solid var(--glass-edge);border-radius:12px;overflow:hidden;background:var(--glass-strong)}
 .seg button{border:0;background:none;padding:6px 12px;font-size:13px;transition:background .25s}
+/* in the settings drawer (a grid) a segmented control must keep its own height, or its row collapses to a thin line */
+.drawer .body>.seg{height:max-content;justify-self:start;max-width:100%;flex-wrap:wrap}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
 input[type=search]{font:inherit;color:inherit;background:var(--glass-strong);border:1px solid var(--glass-edge);border-radius:12px;padding:7px 12px;width:240px;max-width:100%;min-width:0}
 
