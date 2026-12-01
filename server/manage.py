@@ -8,6 +8,8 @@
   python manage.py export <file.json>   write every document to one JSON file
   python manage.py pull-lead            read this month's leads from the company database now
   python manage.py backup               write today's database copy to data/backups
+  python manage.py import-plans <dir>   put the plan files of the repository's plans/ folder on the calendar (each file
+                                        once per content; rows the team touched are left alone). Used by auto-deploy.
   python manage.py pull-plan [date]     refresh the clips from the portal's plan table (read-only there); overwrites
                                         the plan fields of clips here with the portal's, adds rows that are new.
                                         Takes rows shot/posted on or after the date (default: 1st of this month)
@@ -111,6 +113,54 @@ def pull_plan(since=None):
     print("portal rows %d: added %d, updated %d, already the same %d" % (len(rows), added, changed, same))
 
 
+def import_plans(folder):
+    """plans/plan-*.json = planned sale-channel rows; plans/weekly.json = the weekly topic guide.
+    A file is applied once per content (remembered in the database). The weekly guide is replaced only while it is
+    still the one that came from a file: once an admin edits it on the web, the web's version is kept."""
+    import datetime
+    import hashlib
+    import plan_rows
+    import plan_week
+    root = Path(folder)
+    with app.connect() as c:
+        seen = {r[0]: r[1] for r in c.execute("select k, v from meta where k like 'plans:%'")}
+
+    def mark(name, sha):
+        with app.connect() as c:
+            c.execute("insert into meta(k, v) values(?, ?) on conflict(k) do update set v = excluded.v", ("plans:" + name, sha))
+
+    today = datetime.datetime.now(plan_week.BKK).date().isoformat()
+    channels = (app.get_doc("config", "main") or {}).get("channels") or []
+    done = 0
+    for f in sorted(root.glob("plan-*.json")) + [x for x in [root / "weekly.json"] if x.exists()]:
+        raw = f.read_bytes()
+        sha = hashlib.sha256(raw).hexdigest()
+        if seen.get("plans:" + f.name) == sha:
+            continue
+        try:
+            j = json.loads(raw.decode("utf-8-sig"))
+            if f.name == "weekly.json":
+                topics = j.get("topics") if isinstance(j, dict) else None
+                if not isinstance(topics, dict) or any(ch not in channels or not isinstance(v, dict) for ch, v in topics.items()):
+                    raise ValueError("bad weekly topics")
+                topics = {ch: {str(k): str(t)[:60] for k, t in v.items() if str(k) in "0123456" and str(t).strip()} for ch, v in topics.items()}
+                cur = app.get_doc("config", "weekly")
+                if cur is None or cur.get("by") == "u_planner":
+                    app.set_doc("config", "weekly", {"topics": topics, "at": int(datetime.datetime.now().timestamp() * 1000), "by": "u_planner"})
+                    print("weekly.json: weekly topics set for %d channels" % len(topics))
+                else:
+                    print("weekly.json: kept the topics edited on the web")
+            else:
+                channel, rows = plan_rows.clean(j, channels)
+                have = {d["id"]: d["data"] for d in app.list_col("clips")[0]}
+                print("%s: %d rows, added %d, refreshed %d, left alone %d" % ((f.name, len(rows)) + plan_rows.apply(rows, channel, have, app.set_doc, today, "u_planner")))
+            done += 1
+        except (ValueError, UnicodeDecodeError) as e:
+            print("%s: not applied (%s)" % (f.name, e))
+        mark(f.name, sha)
+    print("plan files applied: %d" % done)
+
+
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else ""
     if cmd == "adduser" and len(argv) == 4:
@@ -129,6 +179,8 @@ def main(argv):
         print("written: " + argv[2])
     elif cmd == "pull-lead":
         print(app.run_lead_pull()["msg"])
+    elif cmd == "import-plans" and len(argv) == 3:
+        import_plans(argv[2])
     elif cmd == "pull-plan":
         pull_plan(argv[2] if len(argv) > 2 else None)
     elif cmd == "backup":

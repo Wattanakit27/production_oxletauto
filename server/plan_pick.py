@@ -3,6 +3,7 @@
 
   python plan_pick.py data/monitor/stock-YYYYMMDD.json 2026-12-03          show the proposal only
   python plan_pick.py data/monitor/stock-YYYYMMDD.json 2026-12-03 write    also put the rows on our calendar
+  ... publish                also commit plans/plan-<round start>.json and push it; the real web imports it by itself
   ... export                 also save data/monitor/plan-<round start>.json, a file an admin can upload on the real web
   ... push=https://host      also send the rows to that server (needs data/plan-push.key = the server's OXLET_PLAN_KEY)
 
@@ -17,6 +18,7 @@ Not known from this sheet: the car grade (grade D cars cannot be removed here) a
 """
 import datetime
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -146,6 +148,32 @@ def push(p, url):
         return "ส่งขึ้น %s ไม่สำเร็จ: %s" % (url, type(e).__name__)
 
 
+def publish(p):
+    """Saves the plan as plans/plan-<round start>.json in the repository this folder belongs to, commits only that
+    file and pushes it. The real web pulls the repository every minute and imports changed plan files."""
+    import subprocess
+    # a clean copy of the repository kept only for this (OXLET_PUBLISH_REPO in data/settings.env), else this folder's own
+    repo = Path(os.environ.get("OXLET_PUBLISH_REPO") or HERE.parent)
+    if not (repo / ".git").exists():
+        return "ไม่พบ git repo ที่ %s จึงส่งขึ้น GitHub ไม่ได้" % repo
+    rel = "plans/plan-%s.json" % p["start"].isoformat()
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    git = lambda *a: subprocess.run(["git", "-C", str(repo)] + list(a), capture_output=True, text=True, encoding="utf8", errors="replace", env=env, timeout=120)
+    git("pull", "-q", "--ff-only", "origin", "main")       # pick up code pushed from elsewhere first; harmless if it cannot
+    (repo / "plans").mkdir(exist_ok=True)
+    (repo / rel).write_text(json.dumps(plan_payload(p), ensure_ascii=False, indent=1) + "\n", encoding="utf8", newline="\n")
+    git("add", "--", rel)
+    if git("diff", "--cached", "--quiet", "--", rel).returncode == 0:
+        return "แผนรอบ %s เหมือนที่อยู่บน GitHub แล้ว ไม่ต้องส่ง" % p["start"]
+    c = git("commit", "-q", "-m", "แผนรอบช่องขาย %s ถึง %s (จากชีท Monitor)" % (p["start"], p["end"]), "--", rel)
+    if c.returncode != 0:
+        return "commit ไม่สำเร็จ: " + (c.stderr or c.stdout).strip()[:200]
+    r = git("push", "origin", "HEAD:main")
+    if r.returncode != 0:
+        return "push ไม่สำเร็จ (แผนยังไม่ขึ้นเว็บจริง): " + (r.stderr or r.stdout).strip()[-300:]
+    return "ส่งแผนรอบ %s ขึ้น GitHub แล้ว เว็บจริงจะนำเข้าเองภายใน 1 ถึง 2 นาที" % p["start"]
+
+
 def main(argv):
     if len(argv) < 3:
         print(__doc__); return
@@ -170,6 +198,8 @@ def main(argv):
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(plan_payload(p), ensure_ascii=False, indent=1), encoding="utf8")
         print("ไฟล์แผนสำหรับอัปโหลด: %s" % out)
+    if "publish" in opts:                                # send it to the real web through the repository
+        print(publish(p))
     for o in opts:
         if o.startswith("push="):
             print(push(p, o[5:]))

@@ -24,6 +24,20 @@ once_steps() {
   return 0
 }
 
+# แผนรอบช่องขาย + หัวข้อประจำวัน เดินทางมากับ repo ในโฟลเดอร์ plans/ (เครื่องที่วางแผนจากชีท Monitor เป็นคน push)
+#   โฟลเดอร์เปลี่ยนเมื่อไร ให้เว็บนำเข้า (ในนามผู้ใช้ของบริการ) · ไม่แตะแถวที่ทีมแก้แล้ว · ไม่มีผลกับการ deploy
+import_plans() {
+  local STATE=/var/lib/oxlet-calendar-deploy LOG=/var/log/oxlet-calendar-autodeploy.log APP=/opt/oxlet-calendar ETC=/etc/oxlet-calendar tree
+  tree=$(git rev-parse -q --verify HEAD:plans 2>/dev/null) || return 0
+  mkdir -p "$STATE" 2>/dev/null || return 0
+  [ "$(cat "$STATE/plans.tree" 2>/dev/null)" = "$tree" ] && return 0
+  echo "$tree" >"$STATE/plans.tree"
+  echo "$(date '+%F %T') นำเข้าแผนจาก plans/ (${tree:0:7})" >>"$LOG"
+  sudo -u oxletcal bash -c "set -a; . $ETC/env; set +a; cd $APP/server && OXLET_LEAD_PULL=0 $APP/.venv/bin/python -X utf8 manage.py import-plans $APP/plans" >>"$LOG" 2>&1 \
+    || echo "$(date '+%F %T') นำเข้าแผนไม่สำเร็จ (ดูข้อความด้านบน · ลบ $STATE/plans.tree เพื่อลองใหม่)" >>"$LOG"
+  return 0
+}
+
 main() {
   set -u
   local LOG=/var/log/oxlet-calendar-autodeploy.log DIR=/opt/oxlet-calendar BRANCH=main SVC=oxlet-calendar
@@ -31,6 +45,7 @@ main() {
 
   cd "$DIR" || { log "ไม่พบ $DIR"; return 1; }
   once_steps
+  import_plans
   git fetch -q origin "$BRANCH" 2>>"$LOG" || { log "git fetch ไม่ได้"; return 1; }
   local old new
   old=$(git rev-parse HEAD) && new=$(git rev-parse "origin/$BRANCH") || return 1
