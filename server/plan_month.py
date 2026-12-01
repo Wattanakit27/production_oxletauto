@@ -55,13 +55,15 @@ def weeks_of(year, month, holidays):
         cur.append(day)
     if cur:
         out.append(cur)
-    return [(i + 1, [d for d in w if d not in holidays], len(w)) for i, w in enumerate(out)]
+    return [(i + 1, [d for d in w if d not in holidays], len(w), w) for i, w in enumerate(out)]
 
 
-def all_days(year, month, shoot_days):
-    """Every day of the month that belongs to the week of these shoot days (Monday-Sunday)."""
-    wk = shoot_days[0].isocalendar()[:2]
-    return [d for d in (datetime.date(year, month, n) for n in range(1, calendar.monthrange(year, month)[1] + 1)) if d.isocalendar()[:2] == wk]
+def all_days(year, month, week_days):
+    """Every day of the month that belongs to the week of these Monday-Saturday days (Monday-Sunday). A month that
+    starts on a Sunday: that Sunday goes with week 1."""
+    wk, first = week_days[0].isocalendar()[:2], week_days[0].day <= 2
+    return [d for d in (datetime.date(year, month, n) for n in range(1, calendar.monthrange(year, month)[1] + 1))
+            if d.isocalendar()[:2] == wk or (first and d < week_days[0])]
 
 
 def topics_of(topics, ch, d):
@@ -177,9 +179,9 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None, prev=None, cutoff=
         recent[ch].append({m})
         return m
     weeks = weeks_of(year, month, holidays)
-    for wk, days, full in weeks:
+    for wk, days, full, raw in weeks:
         first = wk == 1
-        alld = all_days(year, month, days)
+        alld = all_days(year, month, raw)
         wdays = {d.isoformat() for d in alld}
         fz = [r for r in frozen if dayof(r) in wdays]
         fz_sale, fz_san = fplates(fz, CH_SALE), fplates(fz, CH_SAN)
@@ -232,7 +234,7 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None, prev=None, cutoff=
                     sale_rows.remove((typ, m, plate, cnt, note))
                 add(wk, d, CH_SALE, typ, m, plate, cnt, "แซน" if typ == "ขาย" else "", note)
         else:
-            for i, (typ, m, plate, cnt, note) in enumerate(sale_rows):
+            for i, (typ, m, plate, cnt, note) in enumerate(sale_rows if days else []):
                 add(wk, days[i % len(days)], CH_SALE, typ, m, plate, cnt, "แซน" if typ == "ขาย" else "", note)
         # ---------- San: 1 car 1 clip, plate locked, never a plate the sale channel uses this week
         n = scaled(PER_WEEK[CH_SAN], full)
@@ -257,7 +259,8 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None, prev=None, cutoff=
                     used_new.add(c["plate"]); recent[CH_MAIN].append({c["model"]})
                 add(wk, d, CH_MAIN, typ, c["model"] if c else nextm(CH_MAIN, CH_MAIN), "", 1, "", "ใช้รถที่เพิ่งเข้า เช่น " + info(c) if c else "")
             elif typ.lower() == "vs":
-                a = nextm(CH_MAIN, CH_MAIN); b = nextm(CH_MAIN, CH_MAIN, lambda x: x != a)
+                pre = set().union(*recent[CH_MAIN][-2:]) if recent[CH_MAIN] else set()
+                a = nextm(CH_MAIN, CH_MAIN); b = nextm(CH_MAIN, CH_MAIN, lambda x: x != a and x not in pre)
                 recent[CH_MAIN][-2:] = [{a, b}]
                 add(wk, d, CH_MAIN, typ, a + " vs " + b, "", 1, "", "CTA ขายรุ่นภาพรวม")
             else:
@@ -276,7 +279,7 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None, prev=None, cutoff=
             used_sale, used_san = us0 | fz_sale | fplates(later, CH_SALE), un0 | fz_san | fplates(later, CH_SAN)
     # ---------- boss live: every Thursday, one model per round, models whose leads are furthest from target and have cars
     lives, lr = [], Rot([m for m in push if len(by_model[m]) >= 4])
-    for wk, days, _ in weeks:
+    for wk, days, _, _ in weeks:
         for d in days:
             if d.weekday() == 3:
                 m = lr.next()
@@ -285,8 +288,8 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None, prev=None, cutoff=
     rows = [r for _, r in sorted(enumerate(rows), key=lambda x: (x[1]["date"], order_ch.index(x[1]["ch"]), x[0]))]
     for i, r in enumerate(rows):                           # the id is the row's place in the month, the same from one update to the next
         r["id"] = "m%s-%d" % (r["date"][5:7] + r["date"][8:10], i)
-    return {"title": title, "month": ym, "weeks": [(w, [d.isoformat() for d in all_days(year, month, ds)], f) for w, ds, f in weeks],
-            "shootDays": [d.isoformat() for _, ds, _ in weeks for d in ds], "rows": rows, "lives": lives, "kept": sorted(kept_ids),
+    return {"title": title, "month": ym, "weeks": [(w, [d.isoformat() for d in all_days(year, month, raw)], f) for w, _, f, raw in weeks],
+            "shootDays": [d.isoformat() for _, ds, _, _ in weeks for d in ds], "rows": rows, "lives": lives, "kept": sorted(kept_ids),
             "push": push, "buy": buy[:5], "cars": len(cars), "ready": len(ready), "cut": sum(c["cut"] for c in cars), "shot": len(shot),
             "readyByModel": {m: (len(rdy(m)), len(by_model[m])) for m in market}}
 
