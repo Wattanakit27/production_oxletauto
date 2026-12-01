@@ -547,6 +547,14 @@ button.wl-post{cursor:pointer}
 .wl-sum.due{box-shadow:0 0 0 2px var(--accent),0 10px 34px var(--glass-shadow)}
 .wl-del{flex:none;width:20px;height:20px;border-radius:50%;border:0;background:none;color:var(--muted);font-size:15px;line-height:1;cursor:pointer;opacity:.5}
 .wl-del:hover{background:var(--bad);color:#fff;opacity:1}
+button.wl-t{border:0;background:none;font:inherit;text-align:left;padding:0;cursor:text;border-radius:6px}
+button.wl-t:hover{background:var(--glass-edge)}
+.wl-edit{flex:none;width:22px;height:20px;border-radius:6px;border:0;background:none;color:var(--muted);font-size:13px;line-height:1;cursor:pointer;opacity:.5}
+.wl-edit:hover{opacity:1;background:var(--glass-edge)}
+.wl-ed{flex:1;min-width:0;display:flex;gap:6px;flex-wrap:wrap}
+.wl-ed input{flex:2 1 160px;min-width:0;font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--glass-edge);background:var(--bg, #fff);color:var(--fg)}
+.wl-ed input.wl-en{flex:1 1 110px}
+.wl-sv{flex:none;border:1px solid var(--glass-edge);background:none;color:var(--fg);border-radius:999px;font:inherit;font-size:12px;padding:2px 10px;cursor:pointer;white-space:nowrap}
 .wl-sum{padding:12px}
 .wl-pic{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#fff;margin-bottom:10px;line-height:0}
 .wl-pic canvas{display:block;width:100%;height:auto}
@@ -1174,7 +1182,7 @@ const WORKERS = ["เอ็ม","เมฆ","ภูริ","เวิล","แ�
 const wlTitle = c => ([c.type, c.model].filter(Boolean).join(" ") || "คลิป") + (c.plate ? " " + String(c.plate).split(/[,/]/)[0].trim() : "") + " · " + (c.ch || "");
 const wlPrefs = () => { try{ return JSON.parse(localStorage.getItem("ox-wl") || "{}") || {}; }catch(_){ return {}; } };
 const wlEditing = () => { const a = document.activeElement; return !!(a && a.closest && a.closest("#workView") && a.matches("input:not([type=checkbox]), textarea")); };
-let wlDirty = false;
+let wlDirty = false, wlEditId = "";
 const wlDay = d => worklog.filter(x => x.date === d).sort((a,b) => (a.createdAt || 0) - (b.createdAt || 0));
 /* ข้อความของงาน 1 บรรทัด แบบที่ทีมพิมพ์ในกลุ่ม เช่น "ตัด แซน 1" */
 const wlLine = x => { const t = String(x.text || "").trim(), a = x.act && x.act !== "อื่น ๆ" ? x.act : "";
@@ -1271,9 +1279,13 @@ function renderWork(force){
           return `<div class="wl-person glass"><div class="wl-ph"><b>${esc(w)}</b><span>เสร็จ ${mine.filter(x => x.done).length}/${mine.length}</span></div>
           <ul class="wl-list">${mine.map(x => `<li class="${x.done ? "done" : ""}">
             ${ed ? `<button class="wl-ck ${x.done ? "on" : ""}" data-wl-done="${esc(x.id)}" aria-pressed="${!!x.done}" title="${x.done ? "ยกเลิกเครื่องหมายเสร็จ" : "ทำเครื่องหมายว่าเสร็จแล้ว"}">${x.done ? "\u2713" : ""}</button>` : `<span class="wl-ck ${x.done ? "on" : ""}">${x.done ? "\u2713" : ""}</span>`}
-            <span class="wl-t">${esc(ed ? wlLine(x) : wlLineP(x))}${ed && wlAhead(x) ? ` <span class="wl-ahead">${esc(wlAhead(x))}</span>` : ""}</span>
+            ${ed && wlEditId === x.id ? `<span class="wl-ed"><input class="wl-et" data-wl-et="${esc(x.id)}" value="${esc(x.text || "")}" maxlength="160" autocomplete="off" aria-label="ชื่องาน"><input class="wl-en" data-wl-et="${esc(x.id)}" value="${esc(x.note || "")}" maxlength="120" autocomplete="off" placeholder="หมายเหตุ" aria-label="หมายเหตุ"></span>
+              <button class="wl-sv" data-wl-save="${esc(x.id)}">บันทึก</button><button class="wl-sv" data-wl-cancel>ยกเลิก</button>`
+            : ed ? `<button class="wl-t" data-wl-edit="${esc(x.id)}" title="กดเพื่อแก้ไข">${esc(wlLine(x))}${wlAhead(x) ? ` <span class="wl-ahead">${esc(wlAhead(x))}</span>` : ""}</button>`
+            : `<span class="wl-t">${esc(wlLineP(x))}</span>`}
             ${ed && wlPctOf(x) ? `<select class="pl-f wl-pct" data-wl-pct="${esc(x.id)}" aria-label="ตัดถึงไหนแล้ว">${WL_PCT.map(p => `<option value="${p[0]}"${wlPctOf(x)[0] === p[0] ? " selected" : ""}>${p[0]}% \u00b7 ${esc(p[1])}</option>`).join("")}<option value="100">100% \u00b7 เสร็จแล้ว</option></select>` : ""}
             ${x.act === "ถ่าย" && !x.posted ? "" : ed ? `<button class="wl-post ${wlPosted(x) ? "on" : ""}" data-wl-post="${esc(x.id)}" aria-pressed="${wlPosted(x)}" ${x.act === "ลง" ? "disabled" : ""}>ลงวันนี้</button>` : (wlPosted(x) ? `<span class="wl-post on">ลงวันนี้</span>` : "")}
+            ${ed && wlEditId !== x.id ? `<button class="wl-edit" data-wl-edit="${esc(x.id)}" title="แก้ไขรายการนี้" aria-label="แก้ไขรายการนี้">\u270e</button>` : ""}
             ${ed ? `<button class="wl-del" data-qdel="${esc(x.id)}" data-kind="work" title="ลบรายการนี้" aria-label="ลบรายการนี้">×</button>` : ""}</li>`).join("")}</ul></div>`; }).join("")
           : `<div class="empty glass"><h3>ยังไม่มีใครกรอกงานของวันนี้</h3>${ed ? "<p>เลือกชื่อ เลือกประเภทงาน ใส่ชื่องาน แล้วกดเพิ่มรายการ งานตัดที่ยังไม่เสร็จเลือกเปอร์เซ็นต์ได้ งานอื่นถ้ายังไม่เสร็จกดเอาติ๊กหน้ารายการออกทีหลังได้</p>" : ""}</div>`}
         ${rows.length && missing.length ? `<p class="note">ยังไม่มีรายการของ: ${esc(missing.join(", "))}</p>` : ""}
@@ -1442,6 +1454,26 @@ async function wlAdd(f){
   renderWork(true);
   const inp = $("workView").querySelector("input[name=text]"); if(inp) inp.focus({preventScroll:true});
 }
+/* แก้ชื่องานและหมายเหตุของรายการที่มีอยู่ ในแถวนั้นเลย (Enter = บันทึก, Esc = ยกเลิก) */
+function wlEditOpen(id){
+  if(!db || !canWrite || !worklog.some(w => w.id === id)) return;
+  wlEditId = id; renderWork(true);
+  const i = $("workView").querySelector("input.wl-et"); if(i){ i.focus({preventScroll:true}); try{ i.setSelectionRange(i.value.length, i.value.length); }catch(_){} }
+}
+async function wlEditSave(id){
+  const x = worklog.find(w => w.id === id), box = $("workView"); if(!x || !db || !canWrite){ wlEditId = ""; renderWork(true); return; }
+  const ti = box.querySelector("input.wl-et"), ni = box.querySelector("input.wl-en"); if(!ti || ti.dataset.wlEt !== id) return;
+  const text = String(ti.value || "").trim().slice(0, 160), note = String(ni ? ni.value : x.note || "").trim().slice(0, 120);
+  if(!text){ toast("ใส่ชื่องานก่อน"); ti.focus(); return; }
+  wlEditId = "";
+  if(text === String(x.text || "") && note === String(x.note || "")){ renderWork(true); return; }
+  const prev = {text:x.text, note:x.note}; x.text = text; x.note = note; renderWork(true);
+  try{ await withRetry(() => db.collection("worklog").doc(id).update({text, note, updatedBy:myId, updatedAt:Date.now()})); toast("แก้ไขแล้ว"); }
+  catch(e){ Object.assign(x, prev); toast(dbErr(e)); renderWork(true); }
+}
+document.addEventListener("keydown", e => { const t = e.target; if(!t || !t.dataset || !t.dataset.wlEt) return;
+  if(e.key === "Enter"){ e.preventDefault(); wlEditSave(t.dataset.wlEt); }
+  else if(e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); wlEditId = ""; renderWork(true); } }, true);
 /* ติ๊ก/เอาติ๊กออก ว่าเสร็จแล้ว หรือ ลงวันนี้ ของรายการที่มีอยู่ */
 async function wlToggle(id, f){
   const x = worklog.find(w => w.id === id); if(!x || !db || !canWrite) return;
@@ -2041,10 +2073,8 @@ async function deleteTestData(btn){
 const PS = {on:false, mode:"off", want:"off", rounds:{}, day:"", sel:""};   /* ผู้ดูแลเลือกในตั้งค่า: ปิด / สูตรสำเร็จ / สูตร + ข้อมูลรถ */
 const psCars = () => !!window.OXLET_SELFHOST && window.OXLET_PLANSCRIPTS !== false;   /* เซิร์ฟเวอร์นี้อ่านข้อมูลรถได้ไหม */
 function psSetMode(want){
-  PS.want = want === "formula" || want === "cars" ? want : "off";
-  const m = PS.want === "cars" && !psCars() ? "formula" : PS.want, was = PS.mode;
-  PS.mode = m; PS.on = !!window.OXLET_SELFHOST && m !== "off";
-  if(was !== m) PS.rounds = {};
+  /* เอาตัวช่วย Hook และสคริปต์ (สูตรสำเร็จ) ออกแล้ว 1 ธ.ค. 2569: ทีมไม่ได้ใช้ ปิดไว้ตลอดไม่ว่าค่าที่เคยตั้งจะเป็นอะไร */
+  PS.want = "off"; PS.mode = "off"; PS.on = false; PS.rounds = {};
 }
 const psRound = d => { const x = fromIso(d) || new Date(); const s0 = new Date(x.getFullYear(), x.getMonth(), x.getDate() - ((x.getDay() + 3) % 7)); return iso(s0); };   /* วันพฤหัสที่เริ่มรอบ */
 const psApi = async (url, body) => { const r = await fetch(url, body ? {method:"POST", headers:{"Content-Type":"application/json","X-Oxlet":"1"}, credentials:"same-origin", body:JSON.stringify(body)} : {credentials:"same-origin"});
@@ -2198,9 +2228,6 @@ function settingsHTML(){
     ${window.OXLET_SELFHOST ? `<div class="sec-title">สำรองข้อมูล</div>
     <p class="note">เซิร์ฟเวอร์สำรองฐานข้อมูลทั้งหมดให้อัตโนมัติวันละ 1 ไฟล์ (เก็บ 60 วัน) รวมตารางงานรายวันและเป้ารายเดือน ยอด Lead ดึงจากฐานข้อมูลบริษัททุกครึ่งชั่วโมง 08:00 ถึง 23:30</p>
     ${isAdmin ? `<div class="actions"><a class="btn" href="/api/export">ดาวน์โหลดข้อมูลทั้งหมด (JSON)</a></div>` : ""}
-    ${isAdmin ? `<div class="sec-title">ตัวช่วย Hook และสคริปต์</div>
-      <div class="seg" id="psModeSeg">${[["off","ปิด"],["formula","สูตรสำเร็จ"]].concat(psCars() ? [["cars","สูตร + ข้อมูลรถ"]] : []).map(o => `<button data-ps-mode="${o[0]}" aria-pressed="${PS.mode === o[0]}">${o[1]}</button>`).join("")}</div>
-      <p class="note">สูตรสำเร็จ: เปิดแถวของช่องขายแล้วมี Hook ให้เลือก CTA และสคริปต์จากสูตรตายตัวตามหัวข้อของแถว ไม่ดึงข้อมูลจากที่ไหน ช่องที่ต้องใช้ตัวเลขจริงเป็นวงเล็บให้เติมเอง${psCars() ? " · สูตร + ข้อมูลรถ: เพิ่มราคา ไมล์ สถานะของรถแต่ละคันจากฐานข้อมูลบริษัท" : " · เซิร์ฟเวอร์นี้ยังอ่านข้อมูลรถไม่ได้ จึงมีแค่สูตรสำเร็จ"}</p>` : ""}
     ${isAdmin ? `<div class="sec-title">แผนรอบช่องขาย</div>
       <p class="note">นำเข้าไฟล์แผนของรอบ (plan-วันที่.json ที่ได้จากการวางแผนด้วยชีท Monitor) ระบบจะเพิ่มแถวที่ยังไม่มี อัปเดตแถวที่ยังไม่มีใครแก้ และไม่แตะแถวที่ทีมแก้แล้ว ช่อง Hook และ CTA ไม่ถูกเขียน</p>
       <div class="actions"><label class="btn" style="cursor:pointer">เลือกไฟล์แผน<input type="file" id="planFile" accept=".json,application/json" hidden></label></div>
@@ -2719,6 +2746,9 @@ document.addEventListener("click", e => {
   if(ds.wlToday !== undefined){ S.wd = iso(new Date()); renderWork(true); return; }
   if(ds.wlCopy !== undefined){ wlCopy(); return; }
   if(ds.wlImg){ wlImage(ds.wlImg); return; }
+  if(ds.wlEdit){ wlEditOpen(ds.wlEdit); return; }
+  if(ds.wlSave){ wlEditSave(ds.wlSave); return; }
+  if(ds.wlCancel !== undefined){ wlEditId = ""; renderWork(true); return; }
   if(ds.wlDone){ wlToggle(ds.wlDone, "done"); return; }
   if(ds.wlPost){ wlToggle(ds.wlPost, "posted"); return; }
   if(ds.pw !== undefined){ if(ds.pw === "clear") S.pf = {week:0, host:"", type:"", shot:""}; else S.pf.week = +ds.pw; render(); return; }
