@@ -32,7 +32,7 @@ REVOKE ALL ON FUNCTION public.oxletcal_cars() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.oxletcal_cars() TO oxletcal_ro;
 SQL
 
-n=$(sudo -u postgres psql -d oxlet -tAc "SET ROLE oxletcal_ro; SELECT count(*) FROM public.oxletcal_cars()")
+n=$(sudo -u postgres psql -d oxlet -qtAc "SET ROLE oxletcal_ro; SELECT count(*) FROM public.oxletcal_cars()" | tail -1)
 echo "oxletcal_ro อ่านข้อมูลรถผ่าน oxletcal_cars() ได้ $n คัน"
 
 if [ -f "$ETC/env" ] && ! grep -q '^OXLET_PLAN_SCRIPTS=' "$ETC/env"; then
