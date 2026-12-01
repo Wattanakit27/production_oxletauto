@@ -28,6 +28,14 @@ HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("OXLET_DATA", HERE / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 DB_FILE = DATA / "oxlet.sqlite"
+# Optional per-computer settings: data/settings.env with KEY=VALUE lines (e.g. OXLET_PLAN_SCRIPTS=0). Real
+# environment variables win. The file lives with the data, so it is not part of the code and is never uploaded.
+_settings = DATA / "settings.env"
+if _settings.exists():
+    for _line in _settings.read_text(encoding="utf-8-sig").splitlines():
+        _m = re.match(r"^\s*(OXLET_[A-Z_]+)\s*=\s*(.*?)\s*$", _line)
+        if _m:
+            os.environ.setdefault(_m.group(1), _m.group(2))
 PAGE_FILE = Path(os.environ.get("OXLET_PAGE", HERE.parent / "index.html"))
 HOST = os.environ.get("OXLET_HOST", "127.0.0.1")
 PORT = int(os.environ.get("OXLET_PORT", "8000"))
@@ -43,6 +51,12 @@ ROLES = ("viewer", "editor", "admin")
 PORTAL_SECRET = os.environ.get("OXLET_PORTAL_SECRET", "").strip()
 PORTAL_URL = os.environ.get("OXLET_PORTAL_URL", "https://portal.oxletauto.co.th").rstrip("/")
 PORTAL_SSO = PORTAL_URL + "/content/calendar/"
+# Whether this server can read the company car table (car details in the Hook helper). Off on a server linked to
+# Portal unless switched on (its database account reads the lead table only); on for a plain local run.
+# What the team actually sees is their own choice in settings (config/planhelp): off, formulas only, or with cars.
+PLAN_SCRIPTS = os.environ.get("OXLET_PLAN_SCRIPTS", "" if PORTAL_SECRET else "1").strip() == "1"
+# Optional key for sending planned sale-channel rows to this server from the computer that makes the plan.
+PLAN_KEY = os.environ.get("OXLET_PLAN_KEY", "").strip()
 PORTAL_MARK = "!portal:"                     # pwhash of a Portal account: no password, can only come in through /sso
 SYSTEM_NAME = "ระบบ (Portal)"
 LOOPBACK = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
@@ -421,7 +435,7 @@ def e403(_):
 @app.route("/api/me")
 def api_me():
     me = need()
-    return jsonify(id="u_" + me["name"], name=me["name"], role=me["role"], openMode=not users())
+    return jsonify(id="u_" + me["name"], name=me["name"], role=me["role"], openMode=not users(), planScripts=PLAN_SCRIPTS)
 
 
 @app.route("/api/profiles", methods=["POST"])
@@ -521,6 +535,97 @@ def api_export():
     r = Response(json.dumps(all_docs(), ensure_ascii=False, indent=1), mimetype="application/json; charset=utf-8")
     r.headers["Content-Disposition"] = 'attachment; filename="%s"' % name
     return r
+
+
+# ---- scripts and Hooks for the plan (planscripts.py + templates.json; cars read from the company database)
+def _clip_rows():
+    docs, _ = list_col("clips")
+    # a row without a shoot date yet is placed by its post date
+    return [{"id": d["id"], "shoot": d["data"].get("shoot") or d["data"].get("date") or "", "date": d["data"].get("date") or "", "ch": d["data"].get("ch") or "",
+             "type": d["data"].get("type") or "", "model": d["data"].get("model") or "", "hook": (d["data"].get("hook") or "")[:200],
+             "story": ((d["data"].get("story") or "")[:500] + (" / " + d["data"]["plate"] if d["data"].get("plate") else ""))[:700], "cta": (d["data"].get("cta") or "")[:200], "host": d["data"].get("host") or "",
+             "status": d["data"].get("status") or ""} for d in docs]
+
+
+def plan_mode():
+    """off | formula | cars: the admin's choice in settings, never more than this server can do."""
+    m = str((get_doc("config", "planhelp") or {}).get("mode") or "off")
+    if m == "cars" and not PLAN_SCRIPTS:
+        m = "formula"
+    return m if m in ("formula", "cars") else "off"
+
+
+@app.route("/api/planscripts")
+def api_planscripts():
+    """Hook choices, cars, warnings and scripts for the plan rows shot in one Thursday-to-Wednesday round."""
+    need()
+    mode = plan_mode()
+    if mode == "off":
+        return jsonify(error="not_enabled"), 404
+    import plan_week
+    try:
+        day = datetime.date.fromisoformat(request.args.get("day", "")) if request.args.get("day") else datetime.datetime.now(BKK).date()
+    except ValueError:
+        return jsonify(error="invalid_argument"), 400
+    start, end = plan_week.round_of(day)
+    channel = request.args.get("ch") or None
+    try:
+        out = plan_week.build_rows(_clip_rows(), start, end, channel=channel, use_cars=mode == "cars")
+    except Exception as e:                               # the company database is unreachable or the .env is missing
+        log_line("planscripts error: %s: %s" % (type(e).__name__, e))
+        return jsonify(error="unavailable", msg="อ่านข้อมูลรถจากฐานข้อมูลบริษัทไม่ได้"), 503
+    out["start"], out["end"], out["mode"] = start.isoformat(), end.isoformat(), mode
+    return jsonify(out)
+
+
+@app.route("/api/plan/import", methods=["POST"])
+def api_plan_import():
+    """Puts planned sale-channel rows on the calendar. Allowed for a signed-in admin (uploading the plan file) or a
+    caller that sends the plan key. Rows the team has touched are never changed; Hook and CTA are never written."""
+    key = request.headers.get("X-Oxlet-Plan-Key", "")
+    if PLAN_KEY and key and hmac.compare_digest(key.encode(), PLAN_KEY.encode()):
+        by = "u_planner"
+    else:
+        by = "u_" + need("admin")["name"]
+    import plan_rows
+    try:
+        channel, rows = plan_rows.clean(request.get_json(silent=True), (get_doc("config", "main") or {}).get("channels") or [])
+    except ValueError as e:
+        return jsonify(error="invalid_argument", msg=str(e)), 400
+    have = {d["id"]: d["data"] for d in list_col("clips")[0]}
+    added, refreshed, kept = plan_rows.apply(rows, channel, have, set_doc, datetime.datetime.now(BKK).date().isoformat(), by)
+    log_line("plan import by %s: %d rows, added %d, refreshed %d, left %d" % (by, len(rows), added, refreshed, kept))
+    return jsonify(ok=True, rows=len(rows), added=added, refreshed=refreshed, kept=kept)
+
+
+FILL_FIELDS = {"hook": 600, "cta": 600}              # the only fields this feature may write; never story/model/shoot/status
+
+
+@app.route("/api/planfill/<doc_id>", methods=["POST"])
+def api_planfill(doc_id):
+    """Sets a clip's Hook or CTA only while it still holds what the page saw (empty when filling, the filled text
+    when undoing). Everything else in the row, the Story above all, is left untouched."""
+    me = need("editor")
+    if not ID_RE.match(doc_id):
+        abort(404)
+    j = request.get_json(silent=True) or {}
+    field, value, expect = j.get("field"), j.get("value"), j.get("expect", "")
+    if field not in FILL_FIELDS or not isinstance(value, str) or not isinstance(expect, str) or len(value) > FILL_FIELDS[field]:
+        return jsonify(error="invalid_argument"), 400
+    with connect() as c:
+        c.execute("begin immediate")
+        r = c.execute("select body from docs where col = 'clips' and id = ?", (doc_id,)).fetchone()
+        if not r:
+            return jsonify(error="not_found"), 404
+        cur = json.loads(r["body"])
+        if (cur.get(field) or "").strip() != expect.strip():
+            return jsonify(error="changed", current=cur.get(field) or ""), 409
+        cur[field] = value
+        cur["updatedAt"], cur["updatedBy"] = int(time.time() * 1000), "u_" + me["name"]
+        seq = _next_seq(c, "clips", doc_id)
+        c.execute("update docs set body = ?, seq = ?, updated = ? where col = 'clips' and id = ?",
+                  (json.dumps(cur, ensure_ascii=False), seq, time.time(), doc_id))
+    return jsonify(ok=True, data=cur)
 
 
 @app.route("/api/lead/pull", methods=["POST"])

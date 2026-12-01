@@ -115,6 +115,9 @@ SQL
   chown root:"$SVC_USER" "$ETC/pg.env"; chmod 640 "$ETC/pg.env"
 fi
 
+# ข้อมูลรถสำหรับตัวช่วย Hook: ให้ผ่านฟังก์ชัน oxletcal_cars() เท่านั้น (ดู deploy/grant_cars.sh)
+bash "$APP/deploy/grant_cars.sh" || echo "ให้สิทธิ์อ่านข้อมูลรถไม่สำเร็จ (ตัวช่วย Hook จะใช้ได้แค่สูตรสำเร็จ)"
+
 say "7/9 นำเข้าข้อมูล (ครั้งแรกเท่านั้น)"
 run_as_app() { sudo -u "$SVC_USER" bash -c "set -a; . $ETC/env; set +a; cd $APP/server && $APP/.venv/bin/python $*"; }
 if [ ! -f "$DATA/oxlet.sqlite" ]; then

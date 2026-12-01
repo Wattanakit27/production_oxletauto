@@ -97,5 +97,5 @@
   window.claude = {use: async name => ({db, user, downloads})[name] || null};
 
   /* the signed-in name, for the page's settings drawer (sign-out button lives there) */
-  me.then(m => { window.OXLET_USER = m.openMode ? "" : m.name; }).catch(() => {});
+  me.then(m => { window.OXLET_USER = m.openMode ? "" : m.name; window.OXLET_PLANSCRIPTS = m.planScripts !== false; }).catch(() => {});
 })();

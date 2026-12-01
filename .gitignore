@@ -7,3 +7,6 @@ server/data/server.log
 db-bridge/.env
 __pycache__/
 *.pyc
+server/data/settings.env
+server/data/plan-push.key
+server/data/monitor/

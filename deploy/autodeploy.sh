@@ -7,12 +7,30 @@
 # ดู log: tail -50 /var/log/oxlet-calendar-autodeploy.log
 # ─────────────────────────────────────────────────────────────────────────────
 
+# ขั้นตอนครั้งเดียวบนเซิร์ฟเวอร์ (เช่น ให้สิทธิ์ฐานข้อมูล) ที่ต้องใช้ root: ทำครั้งเดียวต่อชื่อขั้น แล้วจดไว้ใน $STATE
+#   สำเร็จ → ไฟล์ <ชื่อ>.done · ไม่สำเร็จ → ไฟล์ <ชื่อ>.failed (ไม่ลองซ้ำเอง ลบไฟล์นี้เพื่อให้ลองใหม่) · ไม่มีผลกับการ deploy
+once_steps() {
+  local STATE=/var/lib/oxlet-calendar-deploy LOG=/var/log/oxlet-calendar-autodeploy.log name script
+  mkdir -p "$STATE" 2>/dev/null || return 0
+  for name in grant_cars_v1; do
+    script="deploy/${name%_v*}.sh"
+    [ -e "$STATE/$name.done" ] || [ -e "$STATE/$name.failed" ] || [ ! -f "$script" ] && continue
+    if /bin/bash "$script" >>"$LOG" 2>&1; then
+      : >"$STATE/$name.done"; echo "$(date '+%F %T') ขั้นครั้งเดียว $name สำเร็จ" >>"$LOG"
+    else
+      : >"$STATE/$name.failed"; echo "$(date '+%F %T') ขั้นครั้งเดียว $name ไม่สำเร็จ (ดูข้อความด้านบน · ลบ $STATE/$name.failed เพื่อลองใหม่)" >>"$LOG"
+    fi
+  done
+  return 0
+}
+
 main() {
   set -u
   local LOG=/var/log/oxlet-calendar-autodeploy.log DIR=/opt/oxlet-calendar BRANCH=main SVC=oxlet-calendar
   log() { echo "$(date '+%F %T') $*" >>"$LOG"; logger -t oxlet-calendar-autodeploy -- "$*" 2>/dev/null; return 0; }
 
   cd "$DIR" || { log "ไม่พบ $DIR"; return 1; }
+  once_steps
   git fetch -q origin "$BRANCH" 2>>"$LOG" || { log "git fetch ไม่ได้"; return 1; }
   local old new
   old=$(git rev-parse HEAD) && new=$(git rev-parse "origin/$BRANCH") || return 1

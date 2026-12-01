@@ -79,6 +79,83 @@ ck("admin changes settings", a.put("/api/doc/config/main", json={"channels": ["A
 ck("export is admin only", e.get("/api/export").status_code == 403 and a.get("/api/export").status_code == 200)
 ck("lead pull button is admin only", e.post("/api/lead/pull", headers=H).status_code == 403)
 ck("profiles give names for known ids", e.post("/api/profiles", json={"ids": ["u_adam", "u_nobody"]}, headers=H).get_json() == {"u_adam": {"name": "adam"}})
+# ---- scripts and Hooks for the plan (made-up cars from a file; no company database)
+import datetime as _dt  # noqa: E402
+import json as _json  # noqa: E402
+
+_today = _dt.date.today()
+_thu = _today - _dt.timedelta(days=(_today.weekday() - 3) % 7) + _dt.timedelta(days=7)
+_fx = os.path.join(tmp, "cars.json")
+_json.dump({"carsAt": "2026-12-01T09:00:00", "cars": {
+    "1กก1001": {"plate": "1กก1001", "name": "(B) Honda City 1.0 5Dr Turbo SV 2021 (T)", "year": 2021, "color": "เทา", "km": 68000, "stage": "show", "status": "active", "dateIn": "2026-07-08", "price": 549000, "was": None},
+    "1กก1003": {"plate": "1กก1003", "name": "(A) Honda City 1.0 5Dr Turbo SV 2022", "year": 2022, "color": "ดำ", "km": 60700, "stage": "reserve", "status": "active", "dateIn": "2026-11-01", "price": 449000, "was": None},
+    "1กก1004": {"plate": "1กก1004", "name": "(A) Honda City 1.0 5Dr Turbo RS 2023", "year": 2023, "color": "แดง", "km": 21000, "stage": "show", "status": "active", "dateIn": "2026-09-01", "price": 599000, "was": None}}},
+    open(_fx, "w", encoding="utf8"), ensure_ascii=False)
+os.environ["OXLET_CARS_FIXTURE"] = _fx
+STORY = "1กก1001 ของแต่ง / 1กก1003 ไมล์น้อย"
+e.put("/api/doc/clips/row1", json={"ch": "ช่องขายบอส", "type": "ขาย", "model": "City 5 ประตู", "hook": "", "story": STORY, "cta": "", "host": "แซน", "status": "รอถ่าย", "shoot": _thu.isoformat()}, headers=H)
+ck("helper is off until an admin chooses it", v.get("/api/planscripts?day=" + _thu.isoformat()).status_code == 404)
+ck("only an admin may choose", e.put("/api/doc/config/planhelp", json={"mode": "formula"}, headers=H).status_code == 403)
+a.put("/api/doc/config/planhelp", json={"mode": "formula"}, headers=H)
+fo = v.get("/api/planscripts?day=" + _thu.isoformat()).get_json()
+fi = next(i for i in fo["items"] if i["planId"] == "row1")
+ck("formulas only: Hooks, CTA and script without any car data", fo["mode"] == "formula" and len(fi["hooks"]) == 3 and fi["cars"] == [] and fo["carCount"] == 0 and len(fi["script"]) >= 4 and "City 5 ประตู" in fi["cta"])
+a.put("/api/doc/config/planhelp", json={"mode": "cars"}, headers=H)
+ps = v.get("/api/planscripts?day=" + _thu.isoformat()).get_json()
+it = next(i for i in ps["items"] if i["planId"] == "row1")
+ck("plan scripts: round is Thursday to Wednesday", ps["start"] == _thu.isoformat() and ps["end"] == (_thu + _dt.timedelta(days=6)).isoformat())
+ck("plan scripts: three Hook choices with the model name, no polite particle at the end", len(it["hooks"]) == 3 and "City 5 ประตู" in it["hooks"][0]["say"]
+   and not any(h["say"].rstrip().endswith(("ครับ", "ค่ะ", "คะ")) for h in it["hooks"]) and not any(w in r["say"] for r in it["script"] for w in ("ครับ", "ค่ะ")))
+ck("plan scripts: cars read from the Story plates, reserved car swapped for a ready one", [c["plate"] for c in it["cars"]] == ["1กก1001", "1กก1004"] and "1กก1003" in it["cars"][1]["swap"])
+ck("plan scripts: car facts come from the car data", it["cars"][0]["price"] == 549000 and it["cars"][0]["km"] == 68000 and it["cars"][0]["grade"] == "B")
+ck("fill: viewer may not", v.post("/api/planfill/row1", json={"field": "hook", "value": "x", "expect": ""}, headers=H).status_code == 403)
+ck("fill: only Hook and CTA, never Story", e.post("/api/planfill/row1", json={"field": "story", "value": "x", "expect": STORY}, headers=H).status_code == 400)
+ck("fill: empty Hook is filled", e.post("/api/planfill/row1", json={"field": "hook", "value": it["hooks"][0]["say"], "expect": ""}, headers=H).status_code == 200)
+row = e.get("/api/doc/clips/row1").get_json()["data"]
+ck("fill: nothing else in the row changed", row["hook"] == it["hooks"][0]["say"] and row["story"] == STORY and row["model"] == "City 5 ประตู" and row["status"] == "รอถ่าย" and row["updatedBy"] == "u_eddy")
+ck("fill: a Hook that is no longer empty is never overwritten", e.post("/api/planfill/row1", json={"field": "hook", "value": "another", "expect": ""}, headers=H).status_code == 409 and e.get("/api/doc/clips/row1").get_json()["data"]["hook"] == it["hooks"][0]["say"])
+ck("undo: clears only while the text is still the one that was filled", e.post("/api/planfill/row1", json={"field": "hook", "value": "", "expect": "something else"}, headers=H).status_code == 409 and e.post("/api/planfill/row1", json={"field": "hook", "value": "", "expect": it["hooks"][0]["say"]}, headers=H).status_code == 200 and e.get("/api/doc/clips/row1").get_json()["data"]["hook"] == "")
+e.put("/api/doc/clips/row2", json={"ch": "ช่องขายบอส", "type": "ขาย", "model": "City 5 ประตู", "plate": "1กก1001, 1กก1004", "hook": "", "story": "", "cta": "", "host": "", "status": "รอถ่าย", "date": (_thu + _dt.timedelta(days=2)).isoformat(), "shoot": ""}, headers=H)
+_it2 = next(i for i in v.get("/api/planscripts?day=" + _thu.isoformat()).get_json()["items"] if i["planId"] == "row2")
+ck("plan scripts: plates are also read from the plate field, and a row without a shoot day uses its post day", [c["plate"] for c in _it2["cars"]] == ["1กก1001", "1กก1004"])
+ck("fill: unknown row", e.post("/api/planfill/nope", json={"field": "hook", "value": "x", "expect": ""}, headers=H).status_code == 404)
+ck("plan scripts: a round with no rows is simply empty", v.get("/api/planscripts?day=2030-01-03").get_json()["items"] == [])
+
+# ---- planned sale-channel rows sent to the web (admin upload or plan key)
+_d1, _d2 = _thu.isoformat(), (_thu + _dt.timedelta(days=1)).isoformat()
+_rid = lambda d, i: "s%s%s-%d" % (d[5:7], d[8:10], i)
+PLAN = {"channel": "A", "rows": [
+    {"id": _rid(_d1, 0), "date": _d1, "type": "ขาย", "model": "Mazda3", "plate": "1กก1001, 1กก1004", "story": "", "note": "n", "count": 3},
+    {"id": _rid(_d2, 1), "date": _d2, "type": "ไฟแนนซ์", "model": "Civic FE", "plate": "", "story": "", "note": "n", "count": None}]}
+ck("plan import: editor may not", e.post("/api/plan/import", json=PLAN, headers=H).status_code == 403)
+r = a.post("/api/plan/import", json=PLAN, headers=H).get_json()
+ck("plan import: admin adds the rows", r["added"] == 2 and r["refreshed"] == 0 and a.get("/api/doc/clips/" + _rid(_d1, 0)).get_json()["data"]["plate"] == "1กก1001, 1กก1004")
+row = a.get("/api/doc/clips/" + _rid(_d1, 0)).get_json()["data"]
+ck("plan import: rows are post-dated, waiting to shoot, Hook and CTA empty", row["date"] == _d1 and row["status"] == "รอถ่าย" and row["hook"] == "" and row["cta"] == "" and row["story"] == "" and row["count"] == 3 and row["ch"] == "A")
+ck("plan import: same plan again changes nothing", a.post("/api/plan/import", json=PLAN, headers=H).get_json() == {"ok": True, "rows": 2, "added": 0, "refreshed": 0, "kept": 0})
+PLAN2 = _json.loads(_json.dumps(PLAN)); PLAN2["rows"][0].update(model="City 5 ประตู", plate="2ขข2001"); PLAN2["rows"][1]["model"] = "Fortuner"
+e.post("/api/planfill/" + _rid(_d2, 1), json={"field": "hook", "value": "ทีมเลือก Hook แล้ว", "expect": ""}, headers=H)
+r = a.post("/api/plan/import", json=PLAN2, headers=H).get_json()
+ck("plan import: an untouched row is refreshed, a row with a Hook is left alone", r["refreshed"] == 1 and r["kept"] == 1
+   and a.get("/api/doc/clips/" + _rid(_d1, 0)).get_json()["data"]["model"] == "City 5 ประตู" and a.get("/api/doc/clips/" + _rid(_d2, 1)).get_json()["data"]["model"] == "Civic FE")
+e.patch("/api/doc/clips/" + _rid(_d1, 0), json={"plate": "9ทท9999"}, headers=H)
+r = a.post("/api/plan/import", json=PLAN, headers=H).get_json()
+ck("plan import: a row whose plates the team edited is left alone", r["kept"] == 2 and a.get("/api/doc/clips/" + _rid(_d1, 0)).get_json()["data"]["plate"] == "9ทท9999")
+bad = lambda **k: a.post("/api/plan/import", json=dict(PLAN, **k), headers=H).status_code
+ck("plan import: refuses an unknown channel, a foreign row id, and oversized text", bad(channel="ไม่มีช่องนี้") == 400 and bad(rows=[dict(PLAN["rows"][0], id="row1")]) == 400
+   and bad(rows=[dict(PLAN["rows"][0], plate="x" * 121)]) == 400 and bad(rows=[]) == 400 and a.get("/api/doc/clips/row1").get_json()["data"]["type"] == "ขาย")
+ck("plan import: no key configured means a key is not accepted", anon.post("/api/plan/import", json=PLAN, headers=dict(H, **{"X-Oxlet-Plan-Key": "anything"})).status_code == 401)
+app.PLAN_KEY = "test-plan-key-" + secrets.token_hex(8)
+ck("plan import: wrong key refused, right key accepted without signing in", anon.post("/api/plan/import", json=PLAN, headers=dict(H, **{"X-Oxlet-Plan-Key": "wrong"})).status_code == 401
+   and anon.post("/api/plan/import", json=PLAN, headers=dict(H, **{"X-Oxlet-Plan-Key": app.PLAN_KEY})).status_code == 200)
+app.PLAN_KEY = ""
+ck("the Hook/car panel flag is reported to the page", v.get("/api/me").get_json()["planScripts"] is True)
+app.PLAN_SCRIPTS = False
+ck("a server that cannot read cars gives formulas only, even when 'with cars' was chosen", v.get("/api/planscripts?day=" + _thu.isoformat()).get_json()["mode"] == "formula" and v.get("/api/me").get_json()["planScripts"] is False)
+app.PLAN_SCRIPTS = True
+a.put("/api/doc/config/planhelp", json={"mode": "off"}, headers=H)
+ck("switched off again: the script API is closed", v.get("/api/planscripts").status_code == 404)
+
 a.get("/logout")
 ck("after sign-out data is refused", a.get("/api/col/clips").status_code == 401)
 for _ in range(9):

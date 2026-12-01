@@ -53,12 +53,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* drifting color field */
 .field{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
-.field i{position:absolute;width:52vmax;height:52vmax;border-radius:50%;filter:blur(70px);opacity:.75;animation:drift 26s ease-in-out infinite alternate}
+.field i{position:absolute;width:52vmax;height:52vmax;border-radius:50%;filter:blur(70px);opacity:.75}
 .field i:nth-child(1){background:var(--blob1);left:-12vmax;top:-14vmax}
-.field i:nth-child(2){background:var(--blob2);right:-16vmax;top:8vmax;animation-duration:32s;animation-delay:-8s}
-.field i:nth-child(3){background:var(--blob3);left:20vmax;bottom:-22vmax;animation-duration:38s;animation-delay:-14s;opacity:.55}
-.field i:nth-child(4){background:var(--blob4);right:10vmax;bottom:-10vmax;animation-duration:30s;animation-delay:-4s;opacity:.5}
-@keyframes drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(6vmax,4vmax) scale(1.08)}100%{transform:translate(-4vmax,7vmax) scale(.95)}}
+.field i:nth-child(2){background:var(--blob2);right:-16vmax;top:8vmax}
+.field i:nth-child(3){background:var(--blob3);left:20vmax;bottom:-22vmax;opacity:.55}
+.field i:nth-child(4){background:var(--blob4);right:10vmax;bottom:-10vmax;opacity:.5}
+/* light mode for slow devices: flat panels instead of live blur, a plain gradient instead of blurred blobs, no decorative motion */
+html.lite .field i{display:none}
+html.lite .field{background:radial-gradient(60vmax 60vmax at 0% 0%,var(--blob1),transparent 70%),radial-gradient(60vmax 60vmax at 100% 20%,var(--blob2),transparent 70%),radial-gradient(60vmax 60vmax at 40% 110%,var(--blob3),transparent 70%);opacity:.7}
+html.lite .glass,html.lite .scrim,html.lite #wlCalBack,html.lite .wlc,html.lite .drawer,html.lite .top,html.lite .toast,html.lite .nav{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+html.lite .glass{background:var(--glass-strong);box-shadow:inset 0 1px 0 var(--glass-hi),0 3px 12px var(--glass-shadow)}
+html.lite *,html.lite *::before,html.lite *::after{animation:none !important;transition-duration:.01s !important}
+html.lite .draw{stroke-dashoffset:0}
 
 .glass{position:relative;background:var(--glass);backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);
   border:1px solid var(--glass-edge);border-radius:var(--r);box-shadow:inset 0 1px 0 var(--glass-hi),0 10px 34px var(--glass-shadow)}
@@ -140,6 +146,17 @@ input[type=search]{font:inherit;color:inherit;background:var(--glass-strong);bor
 .cal.anim{animation:slide .45s var(--spring)}
 @keyframes slide{from{transform:translateX(var(--dir,0)) scale(.99);opacity:.4}}
 .dow{font-size:12px;color:var(--muted);font-weight:600;padding:0 6px}
+/* หัวข้อประจำวันของแต่ละช่อง แสดงใต้ชื่อวันด้านบนปฏิทิน */
+.dow.has-wk{background:var(--glass-strong);border:1px solid var(--glass-edge);border-radius:14px;padding:8px 8px 9px;display:flex;flex-direction:column;gap:6px;box-shadow:0 3px 12px var(--glass-shadow)}
+.dow.has-wk>.dn{font-size:13px;font-weight:700;color:var(--fg);padding-left:2px}
+.wk{display:grid;gap:5px;color:var(--fg);line-height:1.3;font-weight:500}
+.wk span{display:grid;gap:1px;min-width:0;border-left:4px solid var(--c);border-radius:8px;padding:5px 8px;background:color-mix(in srgb,var(--c) 16%,var(--glass-strong))}
+.wk span small{font-size:10.5px;font-weight:600;color:var(--muted);letter-spacing:.01em}
+.wk span b{font-size:13.5px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.wk.none{color:var(--muted);font-size:12px;padding-left:2px}
+.wk-edit{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wk-edit label{font-size:11.5px}
+@media (max-width:760px){.wk-edit{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .day{min-height:132px;padding:7px;display:flex;flex-direction:column;gap:4px;min-width:0;border-radius:14px;transition:transform .3s var(--spring),box-shadow .3s}
 .day:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 var(--glass-hi),0 14px 30px var(--glass-shadow)}
 /* days of the neighbouring month: a clearly darker, flat tile (not just faded) */
@@ -369,6 +386,34 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 /* plan table: fits the page width, no scroll box of its own */
 #calView[data-cview="table"] :is(#cal,#mviewSeg,#dstrip,#dayview,#agenda,#undated,#legend,#emptyBox){display:none !important}
 #calView:not([data-cview="table"]) #planView{display:none}
+#calView[data-cview="round"] :is(#cal,#mviewSeg,#dstrip,#dayview,#agenda,#undated,#legend,#emptyBox,#prev,#next,#monthTitle,#addBtn){display:none !important}
+#calView:not([data-cview="round"]) #roundView{display:none}
+/* รอบพฤหัสถึงพุธ และแผงสคริปต์ตามแผน */
+.rd-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.rd-top b{font-family:var(--display);font-size:17px}
+.rd-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.rd-day{border:1px solid var(--glass-edge);background:var(--glass-strong);border-radius:14px;padding:8px 6px;text-align:center;font:inherit;color:inherit;cursor:pointer;display:grid;gap:2px}
+.rd-day small{color:var(--muted);font-size:11.5px}.rd-day b{font-size:17px}.rd-day i{font-style:normal;font-size:11.5px;color:var(--muted)}
+.rd-day[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}.rd-day[aria-pressed="true"] :is(small,i){color:inherit;opacity:.75}
+.rd-day.today{box-shadow:0 0 0 2px var(--accent)}.rd-day.off{opacity:.55}
+.rd-list{display:grid;gap:10px}
+.rd-row{text-align:left;font:inherit;color:inherit;border:1px solid var(--glass-edge);border-left:4px solid var(--c);background:var(--glass-strong);border-radius:14px;padding:11px 13px;cursor:pointer;display:grid;gap:6px;width:100%}
+.rd-row .h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rd-row .h b{font-size:15px}
+.rd-car{font-size:12.5px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap}
+.ps{margin:0 0 16px;display:grid;gap:12px}
+.ps h4{margin:0;font-size:13px;color:var(--label);font-weight:700;letter-spacing:.02em}
+.ps-item{border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:var(--field-bg);display:grid;gap:6px}
+.ps-item p{margin:0}.ps-say{font-size:14.5px;line-height:1.5}.ps-proof{font-size:12px;color:var(--muted)}
+.ps-acts{display:flex;gap:6px;flex-wrap:wrap}
+.ps-btn{font:inherit;font-size:12.5px;font-weight:600;border-radius:999px;border:1px solid var(--field-border);background:var(--glass-strong);color:inherit;padding:5px 12px;cursor:pointer}
+.ps-btn.go{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.ps-warn{border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);background:var(--warn-bg);border-radius:12px;padding:8px 11px;font-size:13px;line-height:1.5}
+.ps-chip{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--none-bg);color:var(--none);white-space:nowrap}
+.ps-chip.ok{background:var(--ok-bg);color:var(--ok)}.ps-chip.warn{background:var(--warn-bg);color:var(--warn)}.ps-chip.bad{background:var(--bad-bg);color:var(--bad)}.ps-chip.info{background:var(--info-bg);color:var(--info)}
+.ps-car b{font-size:14px}.ps-facts{display:flex;gap:5px 10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.ps-step{display:grid;grid-template-columns:74px 1fr;gap:4px 10px;font-size:13.5px;line-height:1.5;padding:7px 0;border-top:1px solid var(--line)}
+.ps-step:first-child{border-top:0}.ps-step .t{font-weight:700;color:var(--label);font-size:12.5px}.ps-step .shot,.ps-step .scr{font-size:12px;color:var(--muted)}
+@media (max-width:760px){.rd-days{grid-template-columns:repeat(4,minmax(0,1fr))}.ps-step{grid-template-columns:1fr}}
 .plan-f{animation:none;margin-bottom:8px}
 .plan-f select.pl-f{width:auto;padding:6px 10px;font-size:13px;border-radius:999px}
 .plan-note{margin:0 0 8px}
@@ -816,7 +861,7 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
       <button class="iconbtn" id="prev" aria-label="เดือนก่อน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
       <h2 id="monthTitle"></h2>
       <button class="iconbtn" id="next" aria-label="เดือนถัดไป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></button>
-      <div class="seg" id="cviewSeg" hidden><button data-cview="cal" aria-pressed="true">ปฏิทิน</button><button data-cview="table" aria-pressed="false">ตารางแผน</button></div>
+      <div class="seg" id="cviewSeg" hidden><button data-cview="cal" aria-pressed="true">ปฏิทิน</button><button data-cview="table" aria-pressed="false">ตารางแผน</button><button data-cview="round" aria-pressed="false" id="roundTabBtn" hidden>รอบขายบอส</button></div>
       <span class="grow"></span>
       <button class="btn" id="presentBtn" hidden>โหมดพรีเซนต์</button>
       <button class="btn primary" id="addBtn" hidden>+ เพิ่มคลิป</button>
@@ -824,6 +869,7 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
     <div class="row legend" id="legend"></div>
     <div id="emptyBox"></div>
     <div id="planView"></div>
+    <div id="roundView"></div>
     <div class="cal" id="cal"></div>
     <div class="seg mview" id="mviewSeg"><button data-mview="day" aria-pressed="true">รายวัน</button><button data-mview="month" aria-pressed="false">ทั้งเดือน</button></div>
     <div class="dstrip" id="dstrip" aria-label="เลือกวัน"></div>
@@ -940,6 +986,19 @@ const ICONS = {
 const THEME_LABEL = {light:"โทนสว่าง", dark:"โทนมืด", system:"ตามเครื่อง"};
 let theme = "light";
 try{ theme = localStorage.getItem("ox-theme") === "dark" ? "dark" : "light"; }catch(_){ theme = "light"; }
+/* โหมดเบา: auto = เปิดเองเมื่อเครื่องช้า (แกนประมวลผลน้อย แรมน้อย ตั้งค่าลดการเคลื่อนไหว หรือวัดแล้วภาพกระตุก) */
+let liteMode = "auto", liteAuto = false;
+try{ const v = localStorage.getItem("ox-lite"); if(v === "on" || v === "off") liteMode = v; }catch(_){}
+try{ liteAuto = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(_){}
+function applyLite(){ document.documentElement.classList.toggle("lite", liteMode === "on" || (liteMode === "auto" && liteAuto)); }
+applyLite();
+/* วัดความลื่นช่วงแรกหลังเปิดหน้า: ถ้าต่ำกว่าราว 30 ภาพต่อวินาที ให้เปิดโหมดเบาเอง (เฉพาะตอนตั้งเป็นอัตโนมัติ) */
+(() => { if(typeof requestAnimationFrame !== "function" || typeof performance === "undefined") return;
+  setTimeout(() => { if(liteMode !== "auto" || liteAuto || document.hidden || !document.hasFocus()) return;
+    let n = 0, t0 = 0; const step = t => { if(!t0) t0 = t; n++; if(t - t0 < 2000) return requestAnimationFrame(step);
+      /* นับเฉพาะตอนที่หน้านี้ถูกใช้งานอยู่จริง (แท็บที่อยู่เบื้องหลังถูกเบราว์เซอร์หน่วงเอง ไม่ได้แปลว่าเครื่องช้า) */
+      if(!document.hidden && document.hasFocus() && liteMode === "auto" && n / ((t - t0) / 1000) < 24){ liteAuto = true; applyLite(); } };
+    requestAnimationFrame(step); }, 2500); })();
 function applyTheme(){
   document.documentElement.dataset.theme = theme;
   $("themeBtn").innerHTML = ICONS[theme]; $("themeBtn").title = "ธีม: " + THEME_LABEL[theme];
@@ -975,7 +1034,11 @@ function render(anim){
   renderCalendar(list, anim);
   if(Date.now() < quietUntil) freezeAnim();
   const tbl = S.tab === "clips" && S.cview === "table";
-  $("calView").dataset.cview = tbl ? "table" : "cal";
+  const rnd = S.tab === "clips" && S.cview === "round" && PS.on;
+  if(S.cview === "round" && !PS.on) S.cview = "cal";
+  $("calView").dataset.cview = rnd ? "round" : tbl ? "table" : "cal";
+  $("roundTabBtn").hidden = !PS.on;
+  if(rnd) renderRound();
   $("cviewSeg").hidden = S.tab !== "clips"; $("presentBtn").hidden = !tbl;
   document.querySelectorAll("#cviewSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cview === S.cview)));
   if(tbl) renderPlan(list); else { $("planView").innerHTML = ""; if(document.body.classList.contains("present")) document.body.classList.remove("present"); }
@@ -1470,7 +1533,7 @@ function renderDayView(arr, what){
   const d = fromIso(S.day);
   $("dayview").innerHTML = `<div class="dv-head">
       <button class="iconbtn" data-dstep="-1" aria-label="วันก่อน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-      <div class="dv-title"><b>${DOW[d.getDay()]} ${fmtLong(S.day)}</b><span>${arr.length ? arr.length + " " + what : "ยังไม่มี" + what}${S.day === iso(new Date()) ? " · วันนี้" : ""}</span></div>
+      <div class="dv-title"><b>${DOW[d.getDay()]} ${fmtLong(S.day)}</b><span>${arr.length ? arr.length + " " + what : "ยังไม่มี" + what}${S.day === iso(new Date()) ? " · วันนี้" : ""}</span>${weeklyHTML(d.getDay()).replace('class="wk ', 'style="justify-items:center;text-align:left" class="wk ')}</div>
       <button class="iconbtn" data-dstep="1" aria-label="วันถัดไป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></button></div>
     <div class="dv-list">${arr.map(mobileCard).join("")}</div>
     ${canWrite ? `<button class="btn dv-add" data-add="${S.day}">+ เพิ่ม${what}${S.day === iso(new Date()) ? "วันนี้" : "วันที่ " + fmt(S.day)}</button>` : (arr.length ? "" : `<p class="note" style="text-align:center">ไม่มี${what}ในวันนี้</p>`)}`;
@@ -1497,7 +1560,7 @@ function renderCalendar(list, anim){
   const first = new Date(S.y, S.m, 1), last = new Date(S.y, S.m+1, 0);
   const cells = Math.ceil((first.getDay() + last.getDate()) / 7) * 7;
   const today = iso(new Date()); const what = S.tab === "lives" ? "ไลฟ์" : "คลิป";
-  let html = DOW.map(d => `<div class="dow">${d}</div>`).join(""), agenda = "", strip = "", monthCount = 0;
+  let html = DOW.map((d, i) => { const w = weeklyHTML(i); return `<div class="dow ${w ? "has-wk" : ""}"><span class="dn">${d}</span>${w}</div>`; }).join(""), agenda = "", strip = "", monthCount = 0;
   for(let i = 0; i < cells; i++){
     const d = new Date(S.y, S.m, 1 - first.getDay() + i), k = iso(d), arr = byDay.get(k) || [], out = d.getMonth() !== S.m;
     if(!out) monthCount += arr.length;
@@ -1548,7 +1611,7 @@ function cardBtn(x){
 const F = (l,v,cls) => `<div class="f ${cls||""}"><dt>${l}</dt><dd>${esc(v || "-")}</dd></div>`;
 function whoLine(x){ return x.updatedBy ? `<div class="who" data-who="${esc(x.updatedBy)}">แก้ล่าสุด ${esc(new Date(x.updatedAt||0).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"}))}</div>` : ""; }
 function clipDetail(x){
-  return `<div class="card glass" style="--c:${chColor(x.ch)}"><div class="h"><div class="ttl">${esc(x.ch)}</div><span class="badge s-${stCls(x.status||"")}">${esc(stLabel(x.status))}</span></div>
+  return (PS.on && (x.shoot || x.date) ? `<div id="psAnchor" data-id="${esc(x.id)}" hidden></div>` : "") + `<div class="card glass" style="--c:${chColor(x.ch)}"><div class="h"><div class="ttl">${esc(x.ch)}</div><span class="badge s-${stCls(x.status||"")}">${esc(stLabel(x.status))}</span></div>
     <div class="meta">ถ่าย ${fmt(x.shoot)}${x.shot?" (ถ่ายแล้ว)":""}${x.cam?" · ถ่ายด้วย "+esc(x.cam):""} · โพสต์ ${fmt(x.date)}</div>
     <dl class="fields">${F("หัวข้อคลิป",x.type)}${F("รุ่นรถ",x.model)}${F("ทะเบียนรถ",x.plate,"plate")}${F("HOOK",x.hook)}${F("เนื้อหา (STORY)",x.story)}${F("CTA",x.cta)}${F("พิธีกร",x.host)}${F("ผู้ดูแล",x.owner)}${x.note?F("หมายเหตุ",x.note):""}</dl>
     ${platBlock(x)}${qMove("clip", x)}${whoLine(x)}${canWrite?`<div class="actions" style="margin-top:12px"><button class="btn primary" data-edit-clip="${esc(x.id)}">แก้ไข</button><button class="btn danger" data-qdel="${esc(x.id)}" data-kind="clip">ลบ</button><button class="btn" data-dup-clip="${esc(x.id)}">คัดลอกเป็นคลิปใหม่</button></div>`:""}</div>`;
@@ -1950,6 +2013,141 @@ async function deleteTestData(btn){
     toast("ลบข้อมูลทดสอบแล้ว " + done + " รายการ"); closeDrawer();
   }catch(e){ btn.disabled = false; $("testMsg").textContent = "ลบไปแล้ว " + done + " รายการ แล้วหยุด: " + dbErr(e); $("testMsg").className = "msg err"; }
 }
+/* ---------- สคริปต์และ Hook ตามแผน (เฉพาะเวอร์ชันที่รันบนเซิร์ฟเวอร์ของเรา: ต้องมี /api/planscripts) ----------
+   เซิร์ฟเวอร์อ่านแถวของรอบพฤหัสถึงพุธ จับทะเบียนในช่อง Story กับข้อมูลรถ แล้วส่ง Hook ให้เลือก รถรายคัน คำเตือน และสคริปต์
+   หน้านี้เขียนได้แค่ช่อง Hook และ CTA ที่ยังว่าง ไม่แตะช่อง Story */
+const PS = {on:false, mode:"off", want:"off", rounds:{}, day:"", sel:""};   /* ผู้ดูแลเลือกในตั้งค่า: ปิด / สูตรสำเร็จ / สูตร + ข้อมูลรถ */
+const psCars = () => !!window.OXLET_SELFHOST && window.OXLET_PLANSCRIPTS !== false;   /* เซิร์ฟเวอร์นี้อ่านข้อมูลรถได้ไหม */
+function psSetMode(want){
+  PS.want = want === "formula" || want === "cars" ? want : "off";
+  const m = PS.want === "cars" && !psCars() ? "formula" : PS.want, was = PS.mode;
+  PS.mode = m; PS.on = !!window.OXLET_SELFHOST && m !== "off";
+  if(was !== m) PS.rounds = {};
+}
+const psRound = d => { const x = fromIso(d) || new Date(); const s0 = new Date(x.getFullYear(), x.getMonth(), x.getDate() - ((x.getDay() + 3) % 7)); return iso(s0); };   /* วันพฤหัสที่เริ่มรอบ */
+const psApi = async (url, body) => { const r = await fetch(url, body ? {method:"POST", headers:{"Content-Type":"application/json","X-Oxlet":"1"}, credentials:"same-origin", body:JSON.stringify(body)} : {credentials:"same-origin"});
+  let j = null; try{ j = await r.json(); }catch(_){} if(!r.ok) throw Object.assign(new Error((j && (j.msg || j.error)) || "error"), {status:r.status, body:j}); return j; };
+/* โหลดข้อมูลของรอบที่มีวัน d (จำไว้ 2 นาที) */
+function psLoad(d, force){
+  const k = psRound(d), c = PS.rounds[k];
+  if(c && !force && (c.loading || Date.now() - c.at < 120000)) return c.p;
+  const e = PS.rounds[k] = {loading:true, at:Date.now(), data:c ? c.data : null, err:""};
+  e.p = psApi("/api/planscripts?day=" + encodeURIComponent(k)).then(j => { e.data = j; e.err = ""; }, x => { e.err = x.status === 503 ? "อ่านข้อมูลรถจากฐานข้อมูลบริษัทไม่ได้ ลองใหม่อีกครั้ง" : "โหลดสคริปต์ตามแผนไม่ได้"; })
+    .then(() => { e.loading = false; e.at = Date.now(); });
+  return e.p;
+}
+const psItem = id => { for(const k in PS.rounds){ const d = PS.rounds[k].data; const it = d && d.items.find(i => String(i.planId) === String(id)); if(it) return {it, data:d}; } return null; };
+const psMoney = n => n ? Number(n).toLocaleString("en-US") : "";
+const psStageCls = st => st === "พร้อมขาย" ? "ok" : (st === "ขายแล้ว" || st === "จองแล้ว" || st === "จัดไฟแนนซ์" || st === "กำลังปิดการขาย" || st === "รอปล่อย") ? "bad" : "warn";
+const psScriptText = rows => rows.map(r => "[" + r.t + "] " + r.say + (r.text ? " (ตัวหนังสือบนจอ: " + r.text + ")" : "") + (r.shot ? " · ภาพ: " + r.shot : "")).join("\n");
+const psStore = {};          /* ข้อความที่ปุ่มจะคัดลอกหรือเติม เก็บตามรหัสสั้น ๆ ไม่ใส่ข้อความยาวลงใน attribute */
+let psSeq = 0;
+const psKey = text => { const k = "k" + (++psSeq); psStore[k] = text; return k; };
+function psPanel(found, clip){
+  const it = found.it, sale = it.channel === found.data.saleChannel, hookEmpty = !String(clip.hook || "").trim(), ctaEmpty = !String(clip.cta || "").trim();
+  const warns = (it.notes || []).filter(n => !n.startsWith("ช่อง Story ในตาราง")).concat(...(it.cars || []).map(c => (c.warn || []).map(w => c.plate + ": " + w).concat(c.swap ? [c.plate + ": " + c.swap + " (เป็นข้อเสนอ ให้ทีมแก้ทะเบียนในช่อง Story เอง)"] : [])));
+  const use = (field, text) => canWrite ? `<button type="button" class="ps-btn go" data-ps-use="${field}" data-ps-k="${psKey(text)}">${field === "hook" ? "ใช้ Hook นี้" : "เติม CTA นี้"}</button>` : "";
+  const copy = (text, label) => `<button type="button" class="ps-btn" data-ps-copy data-ps-k="${psKey(text)}">${label || "คัดลอก"}</button>`;
+  const hookBtn = text => (hookEmpty ? use("hook", text) : "") + copy(text);
+  const steps = rows => rows.map(r => `<div class="ps-step"><div class="t">${esc(r.t)}</div><div><div>${esc(r.say)}</div>${r.shot ? `<div class="shot">ภาพ: ${esc(r.shot)}</div>` : ""}${r.text ? `<div class="scr">ตัวหนังสือบนจอ: ${esc(r.text)}</div>` : ""}</div></div>`).join("");
+  return `<div class="ps" data-ps-for="${esc(clip.id)}">
+    <div class="sec-title" style="margin:0">สคริปต์และ Hook ตามแผน${found.data.mode === "formula" ? " · สูตรสำเร็จ" : ""}</div>
+    <p class="note" style="margin:0">สูตร: ${esc(it.formula)} · ${esc(it.length)} ${it.proofLevel === "own" ? `<span class="ps-chip ok">สูตรที่เคยได้ผลกับช่องเรา</span>` : `<span class="ps-chip warn">สูตรทดลอง ยังไม่มีหลักฐานจากช่องเรา</span>`}</p>
+    ${it.proof ? `<details><summary class="note" style="cursor:pointer">หลักฐานของสูตรนี้</summary><p class="note" style="margin:6px 0 0">${esc(it.proof)}</p></details>` : ""}
+    ${warns.length ? `<div class="ps-warn">${warns.map(w => "⚠ " + esc(w)).join("<br>")}</div>` : ""}
+    ${(it.hooks || []).length ? `<h4>Hook ให้เลือก ${hookEmpty ? "" : `<span class="ps-chip">ช่อง Hook ของแถวนี้มีข้อความแล้ว ระบบจะไม่เขียนทับ</span>`}</h4>
+      ${it.hooks.map(h => `<div class="ps-item"><p class="ps-say">${esc(h.say)}</p>${h.proof ? `<p class="ps-proof">${esc(h.proof)}</p>` : ""}<div class="ps-acts">${hookBtn(h.say)}</div></div>`).join("")}` : ""}
+    ${(it.cars || []).length ? `<h4>รถในแถวนี้ ${it.cars.length} คัน <span class="ps-chip">ข้อมูลรถ ณ ${esc(String(found.data.carsAt || "").slice(0, 16).replace("T", " "))}</span></h4>
+      ${it.cars.map(c => `<div class="ps-item ps-car"><div class="h" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(c.plate)}</b><span>${esc(c.name)}</span>${c.grade ? `<span class="ps-chip ${c.grade === "D" ? "bad" : "info"}">เกรด ${esc(c.grade)}</span>` : ""}<span class="ps-chip ${psStageCls(c.stage)}">${esc(c.stage || "ไม่ระบุสถานะ")}</span>${c.swap ? `<span class="ps-chip warn">คันที่ระบบเสนอแทน</span>` : ""}</div>
+        <div class="ps-facts"><span>ราคา ${c.price ? (c.drop ? `<s>${psMoney(c.was)}</s> ${psMoney(c.price)} (ลด ${psMoney(c.drop)})` : psMoney(c.price)) + " บาท" : "ไม่มีในระบบ"}</span><span>ไมล์ ${c.km ? psMoney(c.km) + " กม." : "ไม่มีในระบบ"}</span>${c.color ? `<span>สี${esc(c.color)}</span>` : ""}${c.year ? `<span>ปี ${esc(c.year)}</span>` : ""}<span>${c.days == null ? "ไม่ทราบวันเข้า" : "เข้ามา " + c.days + " วัน"}</span></div>
+        <p class="ps-say">${esc(c.hook)}</p><div class="ps-acts">${hookBtn(c.hook)}${copy(psScriptText(c.script || []), "คัดลอกสคริปต์ของคันนี้")}</div></div>`).join("")}`
+      : (found.data.mode === "cars" && sale && /ขาย/.test(it.name) ? `<p class="note" style="margin:0">ยังไม่พบทะเบียนรถในช่อง Story ของแถวนี้ หรือทะเบียนไม่ตรงกับรถในระบบ</p>` : "")}
+    ${it.cta ? `<h4>CTA ชวนคอมเมนต์ ${ctaEmpty ? "" : `<span class="ps-chip">ช่อง CTA มีข้อความแล้ว ระบบจะไม่เขียนทับ</span>`}</h4>
+      <div class="ps-item"><p class="ps-say">${esc(it.cta)}</p><div class="ps-acts">${ctaEmpty ? use("cta", it.cta) : ""}${copy(it.cta)}</div></div>` : ""}
+    <h4>สคริปต์เต็ม (ระดับรุ่น) ${copy(psScriptText(it.script || []), "คัดลอกทั้งสคริปต์")}</h4>
+    <div class="ps-item" style="gap:0">${steps(it.script || [])}</div>
+    ${it.caption ? `<div class="ps-item"><p class="ps-proof">แคปชัน</p><p class="ps-say">${esc(it.caption)}</p><div class="ps-acts">${copy(it.caption)}</div></div>` : ""}
+    ${it.alt ? `<h4>แบบที่ 2: ${esc(it.alt.formula)} <span class="ps-chip ok">สูตรที่ใช้งานจริง</span> ${copy(psScriptText(it.alt.script || []), "คัดลอกทั้งสคริปต์")}</h4><div class="ps-item" style="gap:0">${steps(it.alt.script || [])}</div>` : ""}
+    <p class="note" style="margin:0">ข้อความในวงเล็บเหลี่ยม [ ] ให้คนถ่ายเติมจากของจริง · ระบบเติมให้ได้เฉพาะช่อง Hook และ CTA ที่ยังว่าง ไม่แตะช่อง Story</p></div>`;
+}
+/* เปิดหน้าคลิปของช่องขาย: โหลดแล้วใส่แผงต่อท้ายรายละเอียด */
+function psDrawer(){
+  const a = $("psAnchor"); if(!PS.on || !a) return;
+  const id = a.dataset.id, clip = clips.find(c => c.id === id), day = clip && (clip.shoot || clip.date); if(!day) return;
+  const paint = () => { const an = $("psAnchor"); if(!an || an.dataset.id !== id) return; const cl = clips.find(c => c.id === id), f = psItem(id), e = PS.rounds[psRound(day)];
+    const old = $("dBody").querySelector(".ps, .ps-wait"); if(old) old.remove();
+    let html = "";
+    if(f && cl && f.it.channel === f.data.saleChannel) html = psPanel(f, cl);
+    else if(e && e.loading && !e.data) html = `<p class="note ps-wait">กำลังเตรียมสคริปต์และ Hook ตามแผน…</p>`;
+    else if(e && e.err && !e.data && cl && cl.ch === "ช่องขายบอส") html = `<p class="note ps-wait">${esc(e.err)} <button type="button" class="ps-btn" data-ps-retry="${esc(day)}">ลองใหม่</button></p>`;
+    if(html) an.insertAdjacentHTML("afterend", html); };
+  paint(); psLoad(day).then(paint);
+}
+async function psUse(field, text, id){
+  const clip = clips.find(c => c.id === id); if(!clip || !canWrite) return;
+  if(String(clip[field] || "").trim()) return toast("ช่องนี้มีข้อความแล้ว ระบบไม่เขียนทับ");
+  try{
+    const j = await psApi("/api/planfill/" + encodeURIComponent(id), {field, value:text, expect:""});
+    /* รายการในหน่วยความจำอาจถูกแทนด้วยชุดใหม่จากเซิร์ฟเวอร์ระหว่างรอ จึงหาใหม่ทุกครั้งก่อนแก้หรือวาด */
+    const now = () => clips.find(c => c.id === id) || clip, put = patch => Object.assign(now(), patch);
+    put({[field]:j.data[field], updatedAt:j.data.updatedAt, updatedBy:j.data.updatedBy});
+    const again = () => { const c = now(); if($("drawer").classList.contains("open") && $("psAnchor") && $("psAnchor").dataset.id === id) openDrawer(titleOf(c), clipDetail(c)); render(); };
+    psLoad(clip.shoot || clip.date, true).then(again); again();
+    toastUndo(field === "hook" ? "เติม Hook ลงแถวนี้แล้ว" : "เติม CTA ลงแถวนี้แล้ว", async () => {
+      try{ const u = await psApi("/api/planfill/" + encodeURIComponent(id), {field, value:"", expect:text}); put({[field]:u.data[field]}); psLoad(clip.shoot || clip.date, true).then(again); again(); toast("เอาออกแล้ว ช่องกลับเป็นว่าง"); }
+      catch(e){ toast(e.status === 409 ? "ช่องนี้ถูกแก้ไปแล้ว จึงไม่ได้เอาออก" : "เลิกทำไม่สำเร็จ ลองอีกครั้ง"); } });
+  }catch(e){ toast(e.status === 409 ? "ช่องนี้เพิ่งมีคนกรอก ระบบไม่เขียนทับ" : e.status === 403 ? "บัญชีนี้ไม่มีสิทธิ์แก้ไข" : "เติมไม่สำเร็จ ลองอีกครั้ง"); }
+}
+function psCopy(text){
+  const ok = () => toast("คัดลอกแล้ว"), bad = () => { const ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;left:-9999px"; document.body.appendChild(ta); ta.select(); let k = false; try{ k = document.execCommand("copy"); }catch(_){} ta.remove(); toast(k ? "คัดลอกแล้ว" : "คัดลอกไม่ได้ ลองลากเลือกข้อความเอง"); };
+  try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, bad); else bad(); }catch(_){ bad(); }
+}
+/* มุมมองรอบพฤหัสถึงพุธของช่องขาย: กดวันแล้วเห็นแถวที่ถ่ายวันนั้น */
+function renderRound(){
+  const box = $("roundView"); if(!PS.day) PS.day = iso(new Date());
+  const k = psRound(PS.day), e = PS.rounds[k], today = iso(new Date()), s0 = fromIso(k);
+  if(!e || (!e.loading && Date.now() - e.at > 120000)){ psLoad(k).then(() => { if(S.tab === "clips" && S.cview === "round") renderRound(); }); }
+  const days = Array.from({length:7}, (_, i) => iso(new Date(s0.getFullYear(), s0.getMonth(), s0.getDate() + i)));
+  const d = e && e.data, sale = d ? d.saleChannel : "ช่องขายบอส", items = d ? d.items.filter(i => i.channel === sale) : [];
+  if(!PS.sel || !days.includes(PS.sel)) PS.sel = days.includes(today) ? today : (days.find(x => items.some(i => i.shoot === x)) || days[0]);
+  const step = n => iso(new Date(s0.getFullYear(), s0.getMonth(), s0.getDate() + n));
+  const mine = items.filter(i => i.shoot === PS.sel);
+  const row = i => { const c = clips.find(x => String(x.id) === String(i.planId)) || {}, hookEmpty = !String(c.hook || "").trim(), nw = (i.notes || []).filter(n => !n.startsWith("ช่อง Story ในตาราง")).length + (i.cars || []).reduce((a, x) => a + (x.warn || []).length + (x.swap ? 1 : 0), 0);
+    return `<button type="button" class="rd-row" data-clip="${esc(i.planId)}" style="--c:${chColor(i.channel)}"><div class="h"><b>${esc(i.name)}</b>${i.who ? `<span class="ps-chip">${esc(i.who)}</span>` : ""}<span class="badge s-${stCls(c.status || "")}">${esc(stLabel(c.status))}</span>
+        <span class="ps-chip ${hookEmpty ? "warn" : "ok"}">${hookEmpty ? "Hook ยังว่าง" : "มี Hook แล้ว"}</span>${nw ? `<span class="ps-chip bad">⚠ ${nw} คำเตือน</span>` : ""}</div>
+      ${(i.cars || []).map(x => `<div class="rd-car"><b style="color:var(--fg)">${esc(x.plate)}</b><span>${esc(x.name)}</span>${x.price ? `<span>${psMoney(x.price)} บาท</span>` : ""}<span class="ps-chip ${psStageCls(x.stage)}">${esc(x.stage || "ไม่ระบุ")}</span>${x.swap ? `<span class="ps-chip warn">เสนอแทน</span>` : ""}</div>`).join("")}
+      <span class="note" style="margin:0">สูตร: ${esc(i.formula)} · กดเพื่อเลือก Hook และดูสคริปต์</span></button>`; };
+  box.innerHTML = `<div class="rd-top"><button class="iconbtn" data-ps-day="${step(-7)}" aria-label="รอบก่อน">‹</button><b>รอบ ${fmt(days[0])} ถึง ${fmt(days[6])}</b><button class="iconbtn" data-ps-day="${step(7)}" aria-label="รอบถัดไป">›</button>
+      ${k !== psRound(today) ? `<button class="chip" data-ps-day="${today}">รอบนี้</button>` : ""}<span class="note" style="margin:0">${esc(sale)} · รอบวันพฤหัสถึงวันพุธ ตามวันถ่าย (แถวที่ยังไม่ใส่วันถ่ายใช้วันโพสต์)${d ? " · " + items.length + " แถว" : ""}</span></div>
+    <div class="rd-days">${days.map(x => { const dt = fromIso(x), n = items.filter(i => i.shoot === x).length, off = dt.getDay() === 0;
+      return `<button type="button" class="rd-day ${x === today ? "today" : ""} " data-ps-sel="${x}" aria-pressed="${x === PS.sel}"><small>${DOW[dt.getDay()]}</small><b>${dt.getDate()}</b><i>${n ? n + " แถว" : "ว่าง"}</i></button>`; }).join("")}</div>
+    <div class="rd-list">${!d && e && e.err ? `<div class="empty glass"><h3>${esc(e.err)}</h3><p><button class="btn" data-ps-retry="${k}">ลองใหม่</button></p></div>`
+      : !d ? `<p class="note">กำลังโหลดแผนของรอบนี้…</p>`
+      : !items.length ? `<div class="empty glass"><h3>ยังไม่มีแผนของรอบนี้</h3><p>ทีมยังไม่ได้วางแถวของ${esc(sale)}ในช่วงวันที่นี้ ระบบไม่สร้างแผนขึ้นเอง</p></div>`
+      : mine.length ? mine.map(row).join("") : `<p class="note">${"วันนี้ไม่มีแถวของ" + esc(sale)}</p>`}</div>`;
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest && e.target.closest("[data-ps-use],[data-ps-copy],[data-ps-day],[data-ps-sel],[data-ps-retry]"); if(!t) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  const ds = t.dataset, text = ds.psK ? psStore[ds.psK] : "";
+  if(ds.psUse){ const w = t.closest("[data-ps-for]"); if(w && text) psUse(ds.psUse, text, w.dataset.psFor); return; }
+  if(ds.psCopy !== undefined){ if(text) psCopy(text); return; }
+  if(ds.psDay){ PS.day = ds.psDay; PS.sel = ""; renderRound(); return; }
+  if(ds.psSel){ PS.sel = ds.psSel; renderRound(); return; }
+  if(ds.psRetry){ psLoad(ds.psRetry, true).then(() => { if(S.cview === "round") renderRound(); psDrawer(); }); if(S.cview === "round") renderRound(); return; }
+}, true);
+/* นำเข้าไฟล์แผนรอบช่องขาย (ผู้ดูแล · เฉพาะเวอร์ชันที่รันบนเซิร์ฟเวอร์ของเรา) */
+document.addEventListener("change", async e => {
+  const t = e.target; if(!t || t.id !== "planFile" || !t.files || !t.files[0]) return;
+  const msg = $("planFileMsg"), say = (text, bad) => { if(msg){ msg.textContent = text; msg.className = bad ? "msg err" : "msg"; } };
+  const file = t.files[0]; t.value = "";
+  if(file.size > 300000) return say("ไฟล์ใหญ่เกินไป ไม่ใช่ไฟล์แผน", true);
+  let plan; try{ plan = JSON.parse(await file.text()); }catch(_){ return say("อ่านไฟล์ไม่ได้ ต้องเป็นไฟล์ plan-วันที่.json", true); }
+  if(!plan || !Array.isArray(plan.rows)) return say("ไฟล์นี้ไม่ใช่ไฟล์แผน", true);
+  say("กำลังนำเข้า " + plan.rows.length + " แถว…");
+  try{ const j = await psApi("/api/plan/import", plan); say("นำเข้าแล้ว: เพิ่ม " + j.added + " แถว · อัปเดต " + j.refreshed + " แถว · ไม่แตะ " + j.kept + " แถว (ทีมแก้แล้ว ถ่ายแล้ว หรือเลยวันแล้ว)"); }
+  catch(x){ say(x.status === 403 ? "นำเข้าได้เฉพาะผู้ดูแล" : x.status === 400 ? "ไฟล์แผนไม่ถูกต้อง" + (x.body && x.body.msg ? " (" + x.body.msg + ")" : "") : "นำเข้าไม่สำเร็จ ลองอีกครั้ง", true); }
+});
 const titleOf = x => [x.type, x.model].filter(Boolean).join(" · ") || x.ch || "คลิป";
 
 /* ---------- settings ---------- */
@@ -1957,6 +2155,9 @@ function settingsHTML(){
   const cur = currentLogo();
   return `<div class="sec-title">ธีม</div>
     <div class="seg" id="themeSeg">${["light","dark"].map(t => `<button data-theme-set="${t}" aria-pressed="${theme===t}">${THEME_LABEL[t]}</button>`).join("")}</div>
+    <div class="sec-title">ความลื่นของหน้าเว็บ</div>
+    <div class="seg" id="liteSeg">${[["auto","อัตโนมัติ"],["on","โหมดเบา"],["off","เต็มรูปแบบ"]].map(o => `<button data-lite-set="${o[0]}" aria-pressed="${liteMode===o[0]}">${o[1]}</button>`).join("")}</div>
+    <p class="note">โหมดเบาปิดเอฟเฟกต์กระจกเบลอและภาพเคลื่อนไหว เหมาะกับเครื่องที่ใช้แล้วหน่วง ${liteMode === "auto" ? (liteAuto ? "ตอนนี้ระบบเปิดโหมดเบาให้เครื่องนี้อยู่" : "ตอนนี้เครื่องนี้ใช้แบบเต็มรูปแบบ") : ""}</p>
     <div class="sec-title">ช่อง</div>
     ${isAdmin ? `<div class="chlist">${channels().map(c => `<div class="chrow" style="--c:${chColor(c)}"><span class="sw"></span><span>${esc(c)}</span><button class="linkish" data-rmch="${esc(c)}">เอาออก</button></div>`).join("")}</div>
       <form class="edit" data-form="channel" style="margin-top:8px"><div class="actions"><input name="name" placeholder="ชื่อช่องใหม่" style="flex:1"><button class="btn" type="submit">เพิ่มช่อง</button></div><p class="msg"></p></form>`
@@ -1966,12 +2167,22 @@ function settingsHTML(){
       <button class="btn danger" data-ask-test>ลบข้อมูลทดสอบทั้งหมด</button>
       <div class="confirm" id="testConfirm" hidden>ลบข้อมูลทดสอบทั้งหมด กู้คืนไม่ได้ <button class="btn danger" data-del-test>ยืนยันลบ</button><button class="btn" data-keep>ไม่ลบ</button></div>
       <p class="msg" id="testMsg"></p>` : ""}
+    ${isAdmin ? `<div class="sec-title">หัวข้อประจำวัน</div>
+      <p class="note">หัวข้อที่แต่ละช่องลงประจำในแต่ละวันของสัปดาห์ แสดงเป็นไกด์ใต้ชื่อวันด้านบนปฏิทินคลิป</p>
+      <div class="actions"><button class="btn" data-weekly-edit>ตั้งหัวข้อประจำวัน</button></div>` : ""}
     ${isAdmin ? `<div class="sec-title">เป้ารายเดือน</div>
       <p class="note">ตั้งเป้า Lead เป้าคลิป เป้าไลฟ์ของแต่ละช่อง และเป้า Lead ทีมโปรดักชัน ที่ใช้ในหน้า Dashboard</p>
       <div class="actions"><button class="btn" data-goals>ตั้งเป้ารายเดือน</button></div>` : ""}
     ${window.OXLET_SELFHOST ? `<div class="sec-title">สำรองข้อมูล</div>
     <p class="note">เซิร์ฟเวอร์สำรองฐานข้อมูลทั้งหมดให้อัตโนมัติวันละ 1 ไฟล์ (เก็บ 60 วัน) รวมตารางงานรายวันและเป้ารายเดือน ยอด Lead ดึงจากฐานข้อมูลบริษัททุกครึ่งชั่วโมง 08:00 ถึง 23:30</p>
     ${isAdmin ? `<div class="actions"><a class="btn" href="/api/export">ดาวน์โหลดข้อมูลทั้งหมด (JSON)</a></div>` : ""}
+    ${isAdmin ? `<div class="sec-title">ตัวช่วย Hook และสคริปต์</div>
+      <div class="seg" id="psModeSeg">${[["off","ปิด"],["formula","สูตรสำเร็จ"]].concat(psCars() ? [["cars","สูตร + ข้อมูลรถ"]] : []).map(o => `<button data-ps-mode="${o[0]}" aria-pressed="${PS.mode === o[0]}">${o[1]}</button>`).join("")}</div>
+      <p class="note">สูตรสำเร็จ: เปิดแถวของช่องขายแล้วมี Hook ให้เลือก CTA และสคริปต์จากสูตรตายตัวตามหัวข้อของแถว ไม่ดึงข้อมูลจากที่ไหน ช่องที่ต้องใช้ตัวเลขจริงเป็นวงเล็บให้เติมเอง${psCars() ? " · สูตร + ข้อมูลรถ: เพิ่มราคา ไมล์ สถานะของรถแต่ละคันจากฐานข้อมูลบริษัท" : " · เซิร์ฟเวอร์นี้ยังอ่านข้อมูลรถไม่ได้ จึงมีแค่สูตรสำเร็จ"}</p>` : ""}
+    ${isAdmin ? `<div class="sec-title">แผนรอบช่องขาย</div>
+      <p class="note">นำเข้าไฟล์แผนของรอบ (plan-วันที่.json ที่ได้จากการวางแผนด้วยชีท Monitor) ระบบจะเพิ่มแถวที่ยังไม่มี อัปเดตแถวที่ยังไม่มีใครแก้ และไม่แตะแถวที่ทีมแก้แล้ว ช่อง Hook และ CTA ไม่ถูกเขียน</p>
+      <div class="actions"><label class="btn" style="cursor:pointer">เลือกไฟล์แผน<input type="file" id="planFile" accept=".json,application/json" hidden></label></div>
+      <p class="msg" id="planFileMsg" role="status"></p>` : ""}
     ${window.OXLET_USER ? `<div class="sec-title">บัญชี</div><p class="note">เข้าสู่ระบบในชื่อ ${esc(window.OXLET_USER)}</p><div class="actions"><a class="btn" href="/logout">ออกจากระบบ</a></div>` : ""}` : `<div class="sec-title">Google Sheets สำรอง</div>
     <p class="note">ข้อมูลทุกอย่างในหน้าเว็บ (คลิป ไลฟ์ Inbox Lead รายวัน) ถูกคัดลอกลงชีทให้อัตโนมัติภายในราว 20 วินาทีหลังมีการแก้ไข ชีทนี้ไว้ดูหรือให้ระบบอื่นดึงไปใช้ ถ้าแก้ในชีทจะถูกเขียนทับ ให้แก้ที่หน้าเว็บ</p>
     <div class="actions"><a class="btn" href="${SYNC_URL}" target="_blank" rel="noopener">เปิดชีทสำรอง</a>${canWrite && mcp ? `<button class="btn primary" data-syncnow>ซิงก์ตอนนี้</button>` : ""}</div>
@@ -1980,6 +2191,34 @@ function settingsHTML(){
       <p class="note">นำรายการที่มีในชีทสำรองแต่ไม่มีในเว็บกลับเข้ามา (คลิป ไลฟ์ Inbox) ไม่ลบและไม่เขียนทับข้อมูลที่มีอยู่ในเว็บ</p>
       <div id="restoreBox"><button class="btn" data-restore-check>ตรวจชีทสำรอง</button></div>` : ""}
     ${!mcp ? `<p class="note">การซิงก์ทำงานจากเครื่องที่เชื่อม Google Sheets ใน claude.ai และมีสิทธิ์แก้ไขชีทสำรอง</p>` : ""}`}`;
+}
+/* ---------- หัวข้อประจำวัน: แต่ละช่องลงเรื่องอะไรในวันไหนของสัปดาห์ (เป็นไกด์ด้านบนปฏิทิน ไม่ใช่คลิป) ---------- */
+let weekly = {};
+const WK_ORDER = [1,2,3,4,5,6,0];                         /* ในฟอร์มเรียงจันทร์ถึงอาทิตย์ */
+const WK_FULL = ["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัส","ศุกร์","เสาร์"];
+const weeklyOf = (ch, i) => String(((weekly[ch] || {})[i] ?? (weekly[ch] || {})[String(i)]) || "").trim();
+function weeklyHTML(i){
+  if(S.tab !== "clips" || !S.ch.size) return "";         /* ดูทุกช่องพร้อมกัน: ไม่แสดง จะแสดงเมื่อกรองเลือกช่อง */
+  const chs = channels().filter(c => S.ch.has(c)).filter(c => Object.keys(weekly[c] || {}).some(k => String(weekly[c][k] || "").trim()));
+  if(!chs.length) return "";
+  const many = chs.length > 1;        /* หลายช่องพร้อมกัน: บอกชื่อช่องเหนือหัวข้อ */
+  const lines = chs.map(c => { const t = weeklyOf(c, i); return t ? `<span style="--c:${chColor(c)}" title="${esc(c)}">${many ? `<small>${esc(c.replace(/^ช่อง\s*/, ""))}</small>` : ""}<b>${esc(t)}</b></span>` : ""; }).join("");
+  return `<div class="wk ${lines ? "" : "none"}">${lines || "ไม่มีหัวข้อ"}</div>`;
+}
+function weeklyFormHTML(){
+  return `<form class="edit" data-form="weekly"><p class="note" style="margin:0 0 10px">หัวข้อที่แต่ละช่องลงประจำในแต่ละวันของสัปดาห์ จะแสดงใต้ชื่อวันด้านบนปฏิทินคลิป เว้นว่าง = วันนั้นไม่มี</p>
+    ${channels().map((c, ci) => `<div class="sec-title"><span class="chdot" style="--c:${chColor(c)}"></span>${esc(c)}</div>
+      <div class="wk-edit">${WK_ORDER.map(i => `<label>${WK_FULL[i]}<input name="w_${ci}_${i}" maxlength="60" autocomplete="off" value="${esc(weeklyOf(c, i))}"></label>`).join("")}</div>`).join("")}
+    <div class="actions"><button type="submit" class="btn primary">บันทึกหัวข้อประจำวัน</button><button type="button" class="btn" data-weekly-close>ยกเลิก</button></div>
+    <p class="msg" role="status"></p></form>`;
+}
+async function submitWeekly(f){
+  const msg = f.querySelector(".msg"), fd = new FormData(f), topics = {};
+  if(!db || !isAdmin){ msg.textContent = "แก้หัวข้อประจำวันได้เฉพาะผู้ดูแล"; msg.className = "msg err"; return; }
+  channels().forEach((c, ci) => { const o = {}; for(const i of WK_ORDER){ const v = String(fd.get("w_" + ci + "_" + i) || "").trim().slice(0, 60); if(v) o[i] = v; } if(Object.keys(o).length) topics[c] = o; });
+  const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+  try{ await withRetry(() => db.doc("config/weekly").set({topics, at:Date.now(), by:myId})); weekly = topics; toast("บันทึกหัวข้อประจำวันแล้ว"); closeDrawer(); render(); }
+  catch(e){ btn.disabled = false; msg.textContent = dbErr(e); msg.className = "msg err"; }
 }
 async function saveConfig(patch){
   config = {...config, ...patch};
@@ -2419,6 +2658,7 @@ function openDrawer(title, html){
   formDirty = false; dirtyWarnAt = 0;
   $("dTitle").textContent = title; $("dBody").innerHTML = html; $("dBody").scrollTop = 0;
   $("drawer").classList.add("open"); $("drawer").setAttribute("aria-hidden","false"); $("scrim").hidden = false;
+  psDrawer();
   resolveWho();
   const first = $("dBody").querySelector("form.edit[data-form='clip'] select, form.edit[data-form='live'] select"); (first || $("dClose")).focus({preventScroll:true});
 }
@@ -2493,10 +2733,16 @@ document.addEventListener("click", e => {
   if(t.id === "next"){ S.m++; if(S.m>11){S.m=0;S.y++;} S.day = ""; render(1); return; }
   if(t.id === "dClose" || t.id === "scrim"){ tryCloseDrawer(); return; }
   if(t.id === "themeBtn"){ theme = theme==="light" ? "dark" : "light"; try{ localStorage.setItem("ox-theme", theme); }catch(_){} applyTheme(); toast("ธีม: "+THEME_LABEL[theme]); return; }
+  if(ds.psMode){ if(!db || !isAdmin) return; const m = ds.psMode; psSetMode(m);
+    withRetry(() => db.doc("config/planhelp").set({mode:m, at:Date.now(), by:myId})).then(() => toast(m === "off" ? "ปิดตัวช่วย Hook และสคริปต์แล้ว" : m === "formula" ? "เปิดแบบสูตรสำเร็จแล้ว" : "เปิดแบบสูตร + ข้อมูลรถแล้ว"), e => toast(dbErr(e)));
+    openDrawer("ตั้งค่า", settingsHTML()); render(); return; }
+  if(ds.liteSet){ liteMode = ds.liteSet; try{ localStorage.setItem("ox-lite", liteMode); }catch(_){} applyLite(); openDrawer("ตั้งค่า", settingsHTML()); return; }
   if(ds.themeSet){ theme = ds.themeSet; try{ localStorage.setItem("ox-theme", theme); }catch(_){} applyTheme(); openDrawer("ตั้งค่า", settingsHTML()); return; }
   if(t.id === "settingsBtn"){ openDrawer("ตั้งค่า", settingsHTML()); return; }
   if(ds.goals !== undefined){ const A = activeLead(); openDrawer("ตั้งเป้ารายเดือน" + (A.ym ? " · " + ymLabel(A.ym) : ""), goalsHTML()); return; }
   if(ds.goalsClose !== undefined){ closeDrawer(); return; }
+  if(ds.weeklyEdit !== undefined){ openDrawer("หัวข้อประจำวันของแต่ละช่อง", weeklyFormHTML()); return; }
+  if(ds.weeklyClose !== undefined){ closeDrawer(); return; }
   if(ds.goalsReset){ const g = {...(config.goals || {})}; delete g[ds.goalsReset];
     saveGoals(g).then(ok => { if(ok){ toast("ลบเป้าของเดือนนี้แล้ว"); closeDrawer(); } }); return; }
   if(ds.syncnow !== undefined){ doSync(true); return; }
@@ -2514,6 +2760,7 @@ document.addEventListener("submit", e => {
     if(channels().includes(n)){ cm.textContent = "มีช่องนี้อยู่แล้ว"; cm.className = "msg err"; return; }
     saveConfig({channels:uniq(channels().concat([n]))}).then(() => openDrawer("ตั้งค่า", settingsHTML())); return; }
   if(f.dataset.form === "goals"){ submitGoals(f); return; }
+  if(f.dataset.form === "weekly"){ submitWeekly(f); return; }
   if(f.dataset.form === "work"){ wlAdd(f); return; }
   if(!db){ const m = f.querySelector(".msg"); m.textContent = "ต้องเปิดหน้านี้ใน claude.ai ก่อนจึงจะบันทึกได้"; m.className = "msg err"; return; }
   submitForm(f);
@@ -2565,6 +2812,7 @@ fetch("data.json").then(r => r.json()).then(d => { if(!leadRaw){ leadRaw = d.lea
   [db, user] = await Promise.all([use("db"), use("user")]);
   if(user){
     myId = await user.id();
+    psSetMode(PS.want);
     const w = await user.can("data.write");
     canWrite = w === null ? !!db : w;
     isAdmin = await user.canEdit();
@@ -2598,6 +2846,8 @@ fetch("data.json").then(r => r.json()).then(d => { if(!leadRaw){ leadRaw = d.lea
     else if(S.tab === "inbox" || S.tab === "lead") render();
     scheduleSync();
   }, () => {});
+  db.doc("config/planhelp").onSnapshot(s => { psSetMode(s.exists ? s.data().mode : "off"); render(); }, () => {});
+  db.doc("config/weekly").onSnapshot(s => { const t = s.exists ? s.data().topics : null; weekly = (t && typeof t === "object" && !Array.isArray(t)) ? t : {}; if(S.tab === "clips") render(); }, () => {});
   db.doc("config/goals").onSnapshot(s => {
     const m = s.exists ? s.data().months : null; config.goals = (m && typeof m === "object" && !Array.isArray(m)) ? m : {};
     if(S.tab === "lead") render();
