@@ -5,6 +5,7 @@ made the plan (plan_pick.py write) or on the real web when the plan is sent to i
 A row placed by the planner is refreshed later only while nobody has touched it: Story, model and topic are still
 what the planner wrote (plates included), the Hook is empty, it is not shot, it is still waiting to shoot and its day has not passed.
 Anything the team changed is left alone. Hook and CTA are never written here.
+The note is replaced only while it is still the planner's own note: a note the team typed stays.
 """
 import re
 import time
@@ -13,6 +14,8 @@ ID_RE = re.compile(r"^s\d{4}-\d{1,2}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 LIMITS = {"type": 40, "model": 60, "plate": 120, "story": 500, "note": 600}
 MAX_ROWS = 60
+# rows placed before the planner remembered its own note: these are the ways its notes begin
+PLANNER_NOTES = ("เลือกจากชีท Monitor: ", "รุ่นทำตลาดที่พร้อมขายเหลือน้อยที่สุด: ", "ขายภาพรวมของรุ่น ไม่ล็อกทะเบียน: ")
 
 
 def clean(payload, channels):
@@ -50,7 +53,7 @@ def apply(rows, channel, have, set_doc, today, by="u_local"):
     """have: {doc id: clip data} of the clips now. Returns (added, refreshed, left alone)."""
     now, added, refreshed, kept = int(time.time() * 1000), 0, 0, 0
     for r in rows:
-        auto = {"plate": r["plate"], "story": r["story"], "model": r["model"], "type": r["type"]}
+        auto = {"plate": r["plate"], "story": r["story"], "model": r["model"], "type": r["type"], "note": r["note"]}
         cur = have.get(r["id"])
         if cur is None:
             doc = {"date": r["date"], "shoot": "", "ch": channel, "type": r["type"], "model": r["model"], "plate": r["plate"], "hook": "", "story": r["story"],
@@ -69,7 +72,11 @@ def apply(rows, channel, have, set_doc, today, by="u_local"):
         if not untouched:
             kept += 1
         elif (cur.get("plate") or "", cur.get("story") or "", cur.get("model"), cur.get("type")) != (r["plate"], r["story"], r["model"], r["type"]):
-            set_doc("clips", r["id"], {"type": r["type"], "model": r["model"], "plate": r["plate"], "story": r["story"], "note": r["note"], "auto": auto,
-                                       "updatedAt": now, "updatedBy": by}, True)
+            note = cur.get("note") or ""
+            ours = note == a["note"] if isinstance(a.get("note"), str) else note.startswith(PLANNER_NOTES)
+            new = {"type": r["type"], "model": r["model"], "plate": r["plate"], "story": r["story"], "auto": auto, "updatedAt": now, "updatedBy": by}
+            if ours or not note.strip():
+                new["note"] = r["note"]
+            set_doc("clips", r["id"], new, True)
             refreshed += 1
     return added, refreshed, kept

@@ -138,6 +138,22 @@ e.post("/api/planfill/" + _rid(_d2, 1), json={"field": "hook", "value": "ที�
 r = a.post("/api/plan/import", json=PLAN2, headers=H).get_json()
 ck("plan import: an untouched row is refreshed, a row with a Hook is left alone", r["refreshed"] == 1 and r["kept"] == 1
    and a.get("/api/doc/clips/" + _rid(_d1, 0)).get_json()["data"]["model"] == "City 5 ประตู" and a.get("/api/doc/clips/" + _rid(_d2, 1)).get_json()["data"]["model"] == "Civic FE")
+PLAN3 = _json.loads(_json.dumps(PLAN2)); PLAN3["rows"][0].update(model="Yaris Ativ", note="n3")
+r = a.post("/api/plan/import", json=PLAN3, headers=H).get_json()
+ck("plan import: the planner's own note follows the plan", r["refreshed"] == 1 and a.get("/api/doc/clips/" + _rid(_d1, 0)).get_json()["data"]["note"] == "n3")
+e.patch("/api/doc/clips/" + _rid(_d1, 0), json={"note": "ทีมพิมพ์เอง"}, headers=H)
+r = a.post("/api/plan/import", json=PLAN2, headers=H).get_json()
+row = a.get("/api/doc/clips/" + _rid(_d1, 0)).get_json()["data"]
+ck("plan import: a note the team typed is kept when the row is refreshed", r["refreshed"] == 1 and row["model"] == "City 5 ประตู" and row["note"] == "ทีมพิมพ์เอง")
+import plan_rows as _pr
+_got = {}
+_pr.apply([dict(PLAN["rows"][0], model="Jazz")], "A", {PLAN["rows"][0]["id"]: {"ch": "A", "type": "ขาย", "model": "Mazda3", "plate": "1กก1001, 1กก1004", "story": "", "hook": "",
+          "status": "รอถ่าย", "date": "9999-01-01", "note": "เลือกจากชีท Monitor: เก่า"}}, lambda c, i, d, m=False: _got.update(d), "2000-01-01")
+ck("plan import: an older row's planner note is still replaced", _got.get("note") == "n" and _got.get("model") == "Jazz")
+_got = {}
+_pr.apply([dict(PLAN["rows"][0], model="Jazz")], "A", {PLAN["rows"][0]["id"]: {"ch": "A", "type": "ขาย", "model": "Mazda3", "plate": "1กก1001, 1กก1004", "story": "", "hook": "",
+          "status": "รอถ่าย", "date": "9999-01-01", "note": "นัดถ่ายบ่าย"}}, lambda c, i, d, m=False: _got.update(d), "2000-01-01")
+ck("plan import: an older row's team note is kept", "note" not in _got and _got.get("model") == "Jazz")
 e.patch("/api/doc/clips/" + _rid(_d1, 0), json={"plate": "9ทท9999"}, headers=H)
 r = a.post("/api/plan/import", json=PLAN, headers=H).get_json()
 ck("plan import: a row whose plates the team edited is left alone", r["kept"] == 2 and a.get("/api/doc/clips/" + _rid(_d1, 0)).get_json()["data"]["plate"] == "9ทท9999")
