@@ -1014,7 +1014,8 @@ function applyTheme(){
 }
 
 /* ---------- filters ---------- */
-const dateOf = x => S.tab === "lives" ? x.date : (S.mode === "post" ? x.date : x.shoot);
+/* วันโพสต์: คลิปที่ยังไม่ใส่วันโพสต์ (เช่น แผนที่วางตามวันถ่าย) ให้ขึ้นบนปฏิทินตามวันถ่ายไปก่อน จะได้ไม่ไปกองใน "ยังไม่มีวันโพสต์" */
+const dateOf = x => S.tab === "lives" ? x.date : (S.mode === "post" ? x.date || x.shoot : x.shoot);
 function filtered(){
   const q = S.q.toLowerCase(); const base = S.tab === "lives" ? lives : clips;
   return base.filter(x => (!S.ch.size || S.ch.has(x.ch)) && (S.tab === "lives" || !S.st.size || S.st.has(x.status || "")) &&
@@ -1043,10 +1044,10 @@ function render(anim){
   renderCalendar(list, anim);
   if(Date.now() < quietUntil) freezeAnim();
   const tbl = S.tab === "clips" && S.cview === "table";
-  const rnd = S.tab === "clips" && S.cview === "round" && PS.on;
-  if(S.cview === "round" && !PS.on) S.cview = "cal";
+  const rnd = false;                                    /* มุมมอง "รอบขายบอส" เอาออกแล้ว (แผนลงปฏิทินโดยตรง) */
+  if(S.cview === "round") S.cview = "cal";
   $("calView").dataset.cview = rnd ? "round" : tbl ? "table" : "cal";
-  $("roundTabBtn").hidden = !PS.on;
+  $("roundTabBtn").hidden = true;
   if(rnd) renderRound();
   $("cviewSeg").hidden = S.tab !== "clips"; $("presentBtn").hidden = !tbl;
   document.querySelectorAll("#cviewSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cview === S.cview)));

@@ -110,13 +110,14 @@ def clean_month(payload, channels):
     for r in payload["rows"]:
         if not isinstance(r, dict):
             raise ValueError("bad row")
-        rid, shoot, ch = str(r.get("id") or ""), str(r.get("shoot") or ""), str(r.get("ch") or "")
-        if not MONTH_ID_RE.match(rid) or not DATE_RE.match(shoot) or rid in seen or shoot[:7] != month or rid[1:5] != shoot[5:7] + shoot[8:10]:
+        rid, shoot, post, ch = str(r.get("id") or ""), str(r.get("shoot") or ""), str(r.get("date") or ""), str(r.get("ch") or "")
+        day = shoot or post                                 # a row is planned by its shoot day or by its post day, never both
+        if (shoot and post) or not MONTH_ID_RE.match(rid) or not DATE_RE.match(day) or rid in seen or day[:7] != month or rid[1:5] != day[5:7] + day[8:10]:
             raise ValueError("bad row id or date")
         if ch not in channels:
             raise ValueError("unknown channel")
         seen.add(rid)
-        row = {"id": rid, "shoot": shoot, "ch": ch}
+        row = {"id": rid, "shoot": shoot, "date": post, "ch": ch}
         for k, n in MONTH_LIMITS.items():
             v = r.get(k) or ""
             if not isinstance(v, str) or len(v) > n:
@@ -137,8 +138,8 @@ def clean_month(payload, channels):
 
 
 def apply_month(month, rows, lives, have, have_lives, set_doc, delete_doc, today, by="u_planner"):
-    """Puts a month plan on the calendar. New rows are added; a row nobody touched and whose shoot day has not passed
-    follows the plan; anything else is left alone. Planner rows that are no longer in the plan (rows of this month from
+    """Puts a month plan on the calendar. New rows are added; a row nobody touched and whose day has not passed
+    follows the plan (channel and dates too); anything else is left alone. Planner rows that are no longer in the plan (rows of this month from
     an earlier month plan, and the sale-round rows this replaces) are removed, but only while nobody has touched them.
     Returns (added, refreshed, left alone, removed, lives added)."""
     now, added, refreshed, kept, removed = int(time.time() * 1000), 0, 0, 0, 0
@@ -146,29 +147,28 @@ def apply_month(month, rows, lives, have, have_lives, set_doc, delete_doc, today
     for r in rows:
         auto = {"plate": r["plate"], "story": "", "model": r["model"], "type": r["type"], "note": r["note"]}
         cur = have.get(r["id"])
-        if cur is None:
-            doc = {"date": "", "shoot": r["shoot"], "ch": r["ch"], "type": r["type"], "model": r["model"], "plate": r["plate"], "hook": "", "story": "", "cta": "",
+        mine = cur is not None and _mine(cur) and (cur.get("shoot") or cur.get("date") or "") >= today
+        same = cur is not None and (cur.get("ch"), cur.get("date") or "", cur.get("shoot") or "", cur.get("plate") or "", cur.get("model") or "", cur.get("type")) == (
+            r["ch"], r["date"], r["shoot"], r["plate"], r["model"], r["type"])
+        if cur is None or (mine and not same):
+            doc = {"date": r["date"], "shoot": r["shoot"], "ch": r["ch"], "type": r["type"], "model": r["model"], "plate": r["plate"], "hook": "", "story": "", "cta": "",
                    "host": r["host"], "owner": "", "note": r["note"], "status": "รอถ่าย", "shot": False, "cam": "", "posts": {}, "auto": auto,
                    "createdAt": now, "updatedAt": now, "updatedBy": by}
             if r["count"]:
                 doc["count"] = r["count"]
+            if cur is not None:                               # the planner's own row: it becomes what the plan says now
+                note = cur.get("note") or ""
+                if note.strip() and note != (cur["auto"].get("note") or ""):
+                    doc["note"] = note                      # a note the team typed stays
+                doc.update(host=cur.get("host") or r["host"], owner=cur.get("owner") or "", cta=cur.get("cta") or "", createdAt=cur.get("createdAt") or now)
             set_doc("clips", r["id"], doc)
-            added += 1
-        elif not (_mine(cur) and cur.get("ch") == r["ch"] and (cur.get("shoot") or cur.get("date") or "") >= today):
+            added, refreshed = added + (cur is None), refreshed + (cur is not None)
+        elif not mine:
             kept += 1
-        elif (cur.get("plate") or "", cur.get("model") or "", cur.get("type")) != (r["plate"], r["model"], r["type"]):
-            a, note = cur["auto"], cur.get("note") or ""
-            new = {"type": r["type"], "model": r["model"], "plate": r["plate"], "auto": auto, "updatedAt": now, "updatedBy": by}
-            if note == (a.get("note") or "") or not note.strip():
-                new["note"] = r["note"]
-            if r["count"]:
-                new["count"] = r["count"]
-            set_doc("clips", r["id"], new, True)
-            refreshed += 1
     mm = month[5:7]
     for cid, cur in have.items():
         old_round, old_month = bool(re.match(r"^s%s\d\d-\d{1,2}$" % mm, cid)), bool(MONTH_ID_RE.match(cid)) and cid[1:3] == mm and cid not in ids
-        if (old_round or old_month) and _mine(cur) and (old_round or (cur.get("shoot") or "") >= today):
+        if (old_round or old_month) and _mine(cur) and (old_round or (cur.get("shoot") or cur.get("date") or "") >= today):
             delete_doc("clips", cid)
             removed += 1
     live_added = 0
