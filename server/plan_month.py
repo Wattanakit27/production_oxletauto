@@ -13,7 +13,8 @@ to any calendar.
 Inputs that change every month are at the top (LEADS = section 1 of 01_สรุปตัวเลขสิ้นเดือน.md of the month that just ended).
 A channel that has daily topics on the web (settings > หัวข้อประจำวัน: sale, main, Guru, plates) is planned by POST date:
 one row per topic of the day, every day of the month, Sundays and holidays too (the user's decision, 1 Dec 2026).
-The other channels (San, 888) are planned by SHOOT date, Monday-Saturday without holidays, as the guide says.
+San posts every day, 2 clips a day (the user's decision, 1 Dec 2026), so it is planned by POST date too (POST_PER_DAY).
+The 888 channel is planned by SHOOT date, Monday-Saturday without holidays, as the guide says.
 Weeks run Monday-Sunday, week 1 starts on the 1st.
 """
 import calendar
@@ -38,6 +39,7 @@ LEADS = {"Fortuner": (200, 99, 3), "MuX": (200, 37, 6), "Everest": (100, 38, 3),
 NO_EXTRA = {"Pajero"}                       # leads are there, sales cannot close: no extra content (guide 4.1)
 BOOKED_NOT_OUT = ["Mazda2"]                 # booked but not released: finance clips help
 PER_WEEK = {CH_MAIN: 6, CH_GURU: 4, CH_SAN: 14, CH_888: 10, CH_PLATE: 6}
+POST_PER_DAY = {CH_SAN: 2}                  # channels without daily topics that still post every day: clips per day
 MAIN_TOPICS = ["คุยกับลูกค้า", "Real", "VS", "ไฟแนนซ์", "ตรวจรถเข้าใหม่", "ความรู้ / เอนเตอร์เทน"]
 GURU_TOPICS = ["คอลแลป", "รับซื้อรถลูกค้า", "มุมมองรถ", "คุยกับลูกค้า"]
 PLATE_TOPICS = ["ป้ายแถมรถ / กล่องสุ่มทายป้าย", "ขายป้ายทะเบียน", "พาส่องป้ายทะเบียน", "ดูป้ายลูกค้า", "ป้ายเลขเดียวกันคนละจังหวัด", "รูปสไลด์ป้าย + ราคา"]
@@ -167,7 +169,7 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None, prev=None, cutoff=
                                                     " ลดจาก {:,}".format(c["priceFirst"]) if c["cut"] else "", " (เคยถ่าย)" if c["plate"] in shot else "")
     rows, used_sale, used_san, used_new = [], fplates(frozen, CH_SALE), fplates(frozen, CH_SAN), set()      # kept rows of the whole month count as used
     add = lambda wk, d, ch, typ, model="", plate="", count=1, host="", note="": rows.append(
-        {"week": wk, "date": d.isoformat(), "kind": "post" if (topics or {}).get(ch) else "shoot", "ch": ch, "type": typ, "model": model, "plate": plate, "count": count, "host": host, "note": note})
+        {"week": wk, "date": d.isoformat(), "kind": "post" if (topics or {}).get(ch) or ch in POST_PER_DAY else "shoot", "ch": ch, "type": typ, "model": model, "plate": plate, "count": count, "host": host, "note": note})
     rot = {CH_MAIN: Rot(push), CH_GURU: Rot(push), CH_888: Rot(push + [m for m in market if m in NO_EXTRA]), "fin": Rot(BOOKED_NOT_OUT + [m for m in push if m not in BOOKED_NOT_OUT]),
            "finmain": Rot(push[::-1]), "buy": Rot(buy[:5]), "buyguru": Rot(buy[:5][::-1]), "wait": Rot([m for m in market if len(by_model[m]) >= 3])}
     recent = collections.defaultdict(list)                 # channel -> models of its rows so far (a VS row holds two)
@@ -238,15 +240,18 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None, prev=None, cutoff=
                 add(wk, days[i % len(days)], CH_SALE, typ, m, plate, cnt, "แซน" if typ == "ขาย" else "", note)
         # ---------- San: 1 car 1 clip, plate locked, never a plate the sale channel uses this week
         n = scaled(PER_WEEK[CH_SAN], full)
+        san_days = days
+        if CH_SAN in POST_PER_DAY:                            # every day of the week, Sundays and holidays too
+            n, san_days = POST_PER_DAY[CH_SAN] * len(alld), alld
         newin = sorted([c for c in cars if c["status"] == REPAIR and c["model"] in market and len(rdy(c["model"])) * 50 < LEADS[c["model"]][0] / 2
                         and c["plate"] not in used_san and (c["age"] or 999) <= 45], key=lambda c: c["age"] or 0)[:0 if first else 2]   # week 1 is for price-cut cars
         pool = sorted([c for c in ready if c["plate"] not in used_san and c["plate"] not in week_sale_plates and c["plate"] not in block and c["model"] not in ("Benz", "Vellfire", "Series-")],
                       key=lambda c: (not (c["cut"] and c["model"] not in market), not c["cut"], c["model"] != "Xpander", c["plate"] in shot, -(c["age"] or 0)))        # price-cut cars first until all are done
         pick = [(c, "รถเข้าใหม่ (ถ่ายเดี่ยว)") for c in newin] + [(c, "รีวิวรอบคัน") for c in pool[:max(0, n - len(newin))]]
-        for d, (c, typ) in zip(spread(len(pick), days), pick):
+        for d, (c, typ) in zip(spread(n, san_days), pick):
             used_san.add(c["plate"])
             add(wk, d, CH_SAN, typ, c["model"], mark(c), 1, "แซน", ("ยังซ่อมอยู่ ใช้อัปเดตรถเข้าใหม่เท่านั้น · " if c["status"] != READY else "") + info(c))
-        for d in spread(n, days)[len(pick):]:                 # always n rows a week, so every row keeps its place (and its id) between updates
+        for d in spread(n, san_days)[len(pick):]:                 # always n rows a week, so every row keeps its place (and its id) between updates
             add(wk, d, CH_SAN, "รีวิวรอบคัน", "", "", 1, "แซน", "รถพร้อมขายที่ยังไม่ได้ลงแซนเดือนนี้หมดแล้ว รอ Monitor วันจันทร์เลือกคันเพิ่ม")
         # ---------- channels that carry a model only
         tp = MAIN_TOPICS[:scaled(PER_WEEK[CH_MAIN], full)] if full < 6 else MAIN_TOPICS
@@ -326,7 +331,7 @@ def markdown(p):
     th = lambda s: "%s %d" % (DOW[datetime.date.fromisoformat(s).weekday()], int(s[8:]))
     o = ["# แผนคอนเท้น ธ.ค. 69 (ร่าง รอทีมตรวจ)", "",
          "ที่มา: สำเนาชีต Monitor ในโฟลเดอร์ Drive `2026-12-01 · ยอดจบ พ.ย. 69` (รถ %d คัน พร้อมขาย %d คัน ลดราคาแล้ว %d คัน) และตัวเลขสิ้นเดือน พ.ย. " % (p["cars"], p["ready"], p["cut"]), "",
-         "วันที่ในตาราง: ช่องที่ตั้งหัวข้อประจำวันไว้ (ขายบอส หลัก Guru ทะเบียน) = **วันโพสต์** มีทุกวันรวมอาทิตย์และวันหยุด · ช่องแซนและ 888 = **วันถ่าย** (จันทร์ถึงเสาร์ ไม่รวมวันหยุด)", ""]
+         "วันที่ในตาราง: ช่องขายบอส หลัก Guru ทะเบียน (ตามหัวข้อประจำวัน) และช่องแซน (วันละ 2 คลิป) = **วันโพสต์** มีทุกวันรวมอาทิตย์และวันหยุด · ช่อง 888 = **วันถ่าย** (จันทร์ถึงเสาร์ ไม่รวมวันหยุด)", ""]
     chs = [CH_SALE, CH_SAN, CH_MAIN, CH_GURU, CH_888, CH_PLATE]
     clips = lambda rs: sum(r["count"] for r in rs)
     o += ["## สรุปจำนวนคลิปต่อสัปดาห์", "", "| ช่อง | " + " | ".join("W%d (%s)" % (w, "–".join([str(int(ds[0][8:])), str(int(ds[-1][8:]))])) for w, ds, _ in p["weeks"]) + " | รวม |",
@@ -343,7 +348,7 @@ def markdown(p):
                 continue
             o += ["### %s (%d คลิป)" % (ch, clips(rs)), "", "| %s | หัวข้อ | รุ่น | ทะเบียน | คลิป | พิธีกร | หมายเหตุ |" % ("วันโพสต์" if rs[0].get("kind") == "post" else "วันถ่าย"), "|---|---|---|---|---|---|---|"]
             o += ["| %s | %s | %s | %s | %d | %s | %s |" % (th(r["date"]), r["type"], r["model"] or "-", r["plate"] or "-", r["count"], r["host"] or "-", r["note"] or "") for r in rs] + [""]
-    o += ["## ปฏิทินรายวัน (จำนวนคลิปต่อวัน: วันโพสต์ของ ขายบอส หลัก Guru ทะเบียน · วันถ่ายของ แซน 888)", "", "| วัน | " + " | ".join(chs) + " | รวม |", "|---|" + "---|" * (len(chs) + 1)]
+    o += ["## ปฏิทินรายวัน (จำนวนคลิปต่อวัน: วันโพสต์ของ ขายบอส แซน หลัก Guru ทะเบียน · วันถ่ายของ 888)", "", "| วัน | " + " | ".join(chs) + " | รวม |", "|---|" + "---|" * (len(chs) + 1)]
     for _, ds, _ in p["weeks"]:
         for d in ds:
             dr = [r for r in p["rows"] if r["date"] == d]
