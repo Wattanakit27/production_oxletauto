@@ -4,6 +4,11 @@
 to any calendar.
 
   python plan_month.py <stock copy .json> <shot plates .json> 2026-12 [holiday,holiday] [out folder] [price-cut list .json]
+  python plan_month.py update <fresh stock .json> [write] [publish]
+      the weekly update (guide step 6): reads this month's plan from the repository (plans/month-YYYY-MM.json), keeps
+      every day up to and including today exactly as it is, plans the later days again from the fresh stock sheet and
+      from what the portal says was shot; "write" puts it on this computer's calendar, "publish" commits and pushes
+      that one file so the real web imports it. On the calendar only rows nobody touched are changed.
 
 Inputs that change every month are at the top (LEADS = section 1 of 01_สรุปตัวเลขสิ้นเดือน.md of the month that just ended).
 Dates in the plan are SHOOT dates. Weeks are Monday-Saturday, week 1 starts on the 1st.
@@ -12,6 +17,7 @@ import calendar
 import collections
 import datetime
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -76,10 +82,54 @@ class Rot:
         return m
 
 
-def build(stock_file, shot_file, ym, holidays, cut_file=None):
+def shot_plates(cars):
+    """Stock plates that the portal's plan table shows as shot or posted (read-only query)."""
+    import re
+    import plan_week
+    rx = re.compile(json.loads((HERE / "templates.json").read_text(encoding="utf8"))["words"]["plateRegex"])
+    con = plan_week.connect()
+    try:
+        rows = con.run("select plate, story, hook from dash_content_clip where shot or status = 'ลงแล้ว'")
+    finally:
+        con.close()
+    stock, out = {c["plate"] for c in cars}, set()
+    for r in rows:
+        for m in rx.finditer(" ".join(str(x or "") for x in r)):
+            p = re.sub(r"\s+", "", m.group(1))
+            if p in stock:
+                out.add(p)
+    return out
+
+
+def build(stock_file, shot_file, ym, holidays, cut_file=None, prev=None, cutoff=""):
+    """prev + cutoff (weekly update): prev = the rows of the plan file in use. A row is kept as it is when its day is
+    up to the cutoff, or when it is still right: a row without plates (topic + model only), or a row whose cars are
+    all still ready to sell. Kept rows' plates count as used and the other rows are planned around them, so only rows
+    whose cars left the lot, and rows that were waiting for plates, change."""
     year, month = int(ym[:4]), int(ym[5:7])
     title, cars = monitor_sheet.load(stock_file)
-    shot = set(json.loads(Path(shot_file).read_text(encoding="utf8"))["shot"])
+    shot = shot_file if isinstance(shot_file, set) else set(json.loads(Path(shot_file).read_text(encoding="utf8"))["shot"])
+    fplates = lambda rs, ch: {x.strip() for r in rs if r["ch"] == ch for x in r["plate"].split(",") if x.strip()}
+    in_stock, ready_now = {c["plate"] for c in cars}, {c["plate"] for c in cars if c["status"] == READY}
+
+    def still_right(r):
+        ps = [x.strip() for x in r["plate"].split(",") if x.strip()]
+        if r["shoot"] <= cutoff:
+            return True
+        if not ps:
+            return not (r["ch"] == CH_SAN or (r["ch"] == CH_SALE and r["type"] == "ขาย"))        # those two were waiting for plates
+        return all(p in (in_stock if r["type"].startswith("รถเข้าใหม่") else ready_now) for p in ps)
+
+    def keys(rs, day):
+        n = collections.Counter()
+        for r in rs:
+            k = (r[day], r["ch"], n[(r[day], r["ch"])])
+            n[(r[day], r["ch"])] += 1
+            yield k, r
+    frozen, kept_keys, kept_ids = [], set(), set()
+    for k, r in keys(prev or [], "shoot"):
+        if still_right(r):
+            frozen.append(r); kept_keys.add(k); kept_ids.add(r["id"])
     market = json.loads((HERE / "templates.json").read_text(encoding="utf8"))["marketModels"]
     meet = set(json.loads(Path(cut_file).read_text(encoding="utf8"))["plates"]) if cut_file else None
     for c in cars:                                          # "must fix fast": the team's price-cut list when given, else price below the first price
@@ -95,7 +145,7 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None):
     mark = lambda c: c["plate"] + (" (เคยถ่าย)" if c["plate"] in shot else "")
     info = lambda c: "%s ค้าง %s วัน ราคา %s%s%s" % (c["plate"], c["age"] if c["age"] is not None else "?", "{:,}".format(c["price"]) if c["price"] else "?",
                                                     " ลดจาก {:,}".format(c["priceFirst"]) if c["cut"] else "", " (เคยถ่าย)" if c["plate"] in shot else "")
-    rows, used_sale, used_san, used_new = [], set(), set(), set()
+    rows, used_sale, used_san, used_new = [], fplates(frozen, CH_SALE), fplates(frozen, CH_SAN), set()      # kept rows of the whole month count as used
     add = lambda wk, d, ch, typ, model="", plate="", count=1, host="", note="": rows.append(
         {"week": wk, "date": d.isoformat(), "ch": ch, "type": typ, "model": model, "plate": plate, "count": count, "host": host, "note": note})
     rot = {CH_MAIN: Rot(push), CH_GURU: Rot(push), CH_888: Rot(push + [m for m in market if m in NO_EXTRA]), "fin": Rot(BOOKED_NOT_OUT + [m for m in push if m not in BOOKED_NOT_OUT]),
@@ -111,25 +161,31 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None):
     weeks = weeks_of(year, month, holidays)
     for wk, days, full in weeks:
         first = wk == 1
+        wdays = {d.isoformat() for d in days}
+        fz = [r for r in frozen if r["shoot"] in wdays]
+        fz_sale, fz_san = fplates(fz, CH_SALE), fplates(fz, CH_SAN)
+        block, us0, un0, row0 = fz_sale | fz_san, set(used_sale), set(used_san), len(rows)
         # ---------- sale channel: only the 14 market models; a sale row = 1 model, 3 cars, 3 plates
         n_sale, n_fin, n_buy, n_cut = (6, 3, 1, 0) if first else (6, 2, 1, 1) if full >= 6 else (scaled(6, full), scaled(2, full), 1, 1)
-        fresh = lambda m: [c for c in rdy(m) if c["plate"] not in used_sale]
+        fresh = lambda m: [c for c in rdy(m) if c["plate"] not in used_sale and c["plate"] not in block]
         order = lambda cs: sorted(cs, key=lambda c: (not c["cut"], c["plate"] in shot, -(c["age"] or 0)))   # price-cut cars first, then not yet shot, then longest in stock
-        cand = sorted([m for m in market if fresh(m) and len(rdy(m)) >= 3], key=lambda m: (-min(3, len(fresh(m))), -sum(c["cut"] for c in fresh(m)[:9]) if first else 0,
+        fz_models = {r["model"] for r in fz if r["ch"] == CH_SALE and r["shoot"] not in ()}
+        fz_sale_models = {r["model"] for r in fz if r["ch"] == CH_SALE and r["type"] == "ขาย"}
+        cand = sorted([m for m in market if fresh(m) and len(rdy(m)) >= 3 and m not in fz_sale_models], key=lambda m: (-min(3, len(fresh(m))), -sum(c["cut"] for c in fresh(m)[:9]) if first else 0,
                                                                      -sum(1 for c in fresh(m) if c["plate"] not in shot), pct(m) if m not in NO_EXTRA else 9))
         sale_models = cand[:n_sale]
-        week_sale_plates, sale_rows = set(), []
+        week_sale_plates, sale_rows = set(fz_sale), []
         for m in sale_models:
             pick = order(fresh(m))[:3]
             if len(pick) < 3:                                    # top up with cars already used this month, oldest first
-                extra = [c for c in sorted(rdy(m), key=lambda c: -(c["age"] or 0)) if c not in pick][:3 - len(pick)]
+                extra = [c for c in sorted(rdy(m), key=lambda c: -(c["age"] or 0)) if c not in pick and c["plate"] not in block][:3 - len(pick)]
                 pick += extra
             again = {c["plate"] for c in pick if c["plate"] in used_sale}
             mk = lambda c: c["plate"] + (" (เคยถ่าย)" if c["plate"] in shot or c["plate"] in again else "")
             for c in pick:
                 used_sale.add(c["plate"]); week_sale_plates.add(c["plate"])
             sale_rows.append(("ขาย", m, ", ".join(mk(c) for c in pick), len(pick), "เลือกจากสำเนาชีต Monitor: " + " · ".join(info(c) for c in pick)))
-        taken = set(sale_models)
+        taken = set(sale_models) | fz_models
         for _ in range(n_sale - len(sale_models)):                # no market model has an unshot ready car left: plates come with Monday's Monitor
             m = rot["wait"].next(lambda x: x not in taken)
             taken.add(m)
@@ -153,14 +209,14 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None):
         n = scaled(PER_WEEK[CH_SAN], full)
         newin = sorted([c for c in cars if c["status"] == REPAIR and c["model"] in market and len(rdy(c["model"])) * 50 < LEADS[c["model"]][0] / 2
                         and c["plate"] not in used_san and (c["age"] or 999) <= 45], key=lambda c: c["age"] or 0)[:0 if first else 2]   # week 1 is for price-cut cars
-        pool = sorted([c for c in ready if c["plate"] not in used_san and c["plate"] not in week_sale_plates and c["model"] not in ("Benz", "Vellfire", "Series-")],
+        pool = sorted([c for c in ready if c["plate"] not in used_san and c["plate"] not in week_sale_plates and c["plate"] not in block and c["model"] not in ("Benz", "Vellfire", "Series-")],
                       key=lambda c: (not (c["cut"] and c["model"] not in market), not c["cut"], c["model"] != "Xpander", c["plate"] in shot, -(c["age"] or 0)))        # price-cut cars first until all are done
         pick = [(c, "รถเข้าใหม่ (ถ่ายเดี่ยว)") for c in newin] + [(c, "รีวิวรอบคัน") for c in pool[:max(0, n - len(newin))]]
         for d, (c, typ) in zip(spread(len(pick), days), pick):
             used_san.add(c["plate"])
             add(wk, d, CH_SAN, typ, c["model"], mark(c), 1, "แซน", ("ยังซ่อมอยู่ ใช้อัปเดตรถเข้าใหม่เท่านั้น · " if c["status"] != READY else "") + info(c))
-        if len(pick) < n:
-            add(wk, days[-1], CH_SAN, "รีวิวรอบคัน", "", "", n - len(pick), "แซน", "รถพร้อมขายที่ยังไม่ได้ลงแซนเดือนนี้หมดแล้ว รอ Monitor วันจันทร์เลือกคันเพิ่ม")
+        for d in spread(n, days)[len(pick):]:                 # always n rows a week, so every row keeps its place (and its id) between updates
+            add(wk, d, CH_SAN, "รีวิวรอบคัน", "", "", 1, "แซน", "รถพร้อมขายที่ยังไม่ได้ลงแซนเดือนนี้หมดแล้ว รอ Monitor วันจันทร์เลือกคันเพิ่ม")
         # ---------- channels that carry a model only
         tp = MAIN_TOPICS[:scaled(PER_WEEK[CH_MAIN], full)] if full < 6 else MAIN_TOPICS
         for d, typ in zip(spread(len(tp), days), tp):
@@ -186,6 +242,9 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None):
         tpl = PLATE_TOPICS[:scaled(PER_WEEK[CH_PLATE], full)] if full < 6 else PLATE_TOPICS
         for d, typ in zip(spread(len(tpl), days), tpl):
             add(wk, d, CH_PLATE, typ, "", "", 1, "", "")
+        if prev:                                              # kept rows keep their own plates; what was planned over them here is dropped again
+            later = [{"ch": r["ch"], "plate": r["plate"].replace(" (เคยถ่าย)", "")} for k, r in keys(rows[row0:], "date") if k not in kept_keys]
+            used_sale, used_san = us0 | fz_sale | fplates(later, CH_SALE), un0 | fz_san | fplates(later, CH_SAN)
     # ---------- boss live: every Thursday, one model per round, models whose leads are furthest from target and have cars
     lives, lr = [], Rot([m for m in push if len(by_model[m]) >= 4])
     for wk, days, _ in weeks:
@@ -195,7 +254,9 @@ def build(stock_file, shot_file, ym, holidays, cut_file=None):
                 lives.append({"date": d.isoformat(), "ch": CH_GURU, "model": m, "note": "ไลฟ์บอสวันพฤหัส · Lead %d/%d · สต็อก %d คัน" % (LEADS[m][1], LEADS[m][0], len(by_model[m]))})
     order_ch = [CH_SALE, CH_SAN, CH_MAIN, CH_GURU, CH_888, CH_PLATE]
     rows = [r for _, r in sorted(enumerate(rows), key=lambda x: (x[1]["date"], order_ch.index(x[1]["ch"]), x[0]))]
-    return {"title": title, "month": ym, "weeks": [(w, [d.isoformat() for d in ds], f) for w, ds, f in weeks], "rows": rows, "lives": lives,
+    for i, r in enumerate(rows):                           # the id is the row's place in the month, the same from one update to the next
+        r["id"] = "m%s-%d" % (r["date"][5:7] + r["date"][8:10], i)
+    return {"title": title, "month": ym, "weeks": [(w, [d.isoformat() for d in ds], f) for w, ds, f in weeks], "rows": rows, "lives": lives, "kept": sorted(kept_ids),
             "push": push, "buy": buy[:5], "cars": len(cars), "ready": len(ready), "cut": sum(c["cut"] for c in cars), "shot": len(shot),
             "readyByModel": {m: (len(rdy(m)), len(by_model[m])) for m in market}}
 
@@ -256,17 +317,95 @@ def markdown(p):
     return "\n".join(o) + "\n"
 
 
-def payload(p):
-    """The plan as the file the web imports (plans/month-YYYY-MM.json). Plates go in the plate field without marks."""
+def payload(p, holidays=(), prev=None, cutoff=""):
+    """The plan as the file the web imports (plans/month-YYYY-MM.json). Plates go in the plate field without marks.
+    With prev, every row the build decided to keep is taken from prev unchanged (same id = same place in the month)."""
     rows = []
-    for i, r in enumerate(p["rows"]):
-        rows.append({"id": "m%s-%d" % (r["date"][5:7] + r["date"][8:10], i), "shoot": r["date"], "ch": r["ch"], "type": r["type"][:40],
+    for r in p["rows"]:
+        rows.append({"id": r["id"], "shoot": r["date"], "ch": r["ch"], "type": r["type"][:40],
                      "model": "" if r["model"] == "รวมหลายรุ่น" else r["model"], "plate": r["plate"].replace(" (เคยถ่าย)", ""), "note": r["note"][:600],
                      "host": r["host"], "count": r["count"] if r["count"] > 1 else None})
-    return {"month": p["month"], "source": p["title"][:120], "rows": rows, "lives": p["lives"]}
+    old = {r["id"]: r for r in (prev or {}).get("rows", [])}
+    kept = set(p.get("kept") or [])
+    rows = [old[r["id"]] if r["id"] in kept and r["id"] in old else r for r in rows]
+    # a sale row still waiting for plates keeps the model it already had (no point changing a placeholder every week),
+    # unless that model now has a sale row with plates in the same week
+    wk = lambda r: datetime.date.fromisoformat(r["shoot"]).isocalendar()[:2]
+    waiting = lambda r: r["ch"] == CH_SALE and r["type"] == "ขาย" and not r["plate"]
+    for i, r in enumerate(rows):
+        o = old.get(r["id"])
+        if o and waiting(r) and waiting(o) and not any(x["model"] == o["model"] for x in rows if x is not r and x["ch"] == CH_SALE and x["type"] == "ขาย" and wk(x) == wk(r)):
+            rows[i] = o
+    lives = [next((x for x in (prev or {}).get("lives", []) if x["date"] == l["date"]), l) if prev else l for l in p["lives"]]
+    return {"month": p["month"], "source": p["title"][:120], "holidays": sorted(str(h) for h in holidays), "rows": rows, "lives": lives}
+
+
+def update(stock_file, opts):
+    """The weekly update. Returns nothing; prints what changed."""
+    import subprocess
+    import app
+    import plan_rows
+    import plan_week
+    today = datetime.datetime.now(plan_week.BKK).date()
+    ym = today.isoformat()[:7]
+    repo = Path(os.environ.get("OXLET_PUBLISH_REPO") or HERE.parent)
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    git = lambda *a: subprocess.run(["git", "-C", str(repo)] + list(a), capture_output=True, text=True, encoding="utf8", errors="replace", env=env, timeout=120)
+    if (repo / ".git").exists():
+        git("pull", "-q", "--ff-only", "origin", "main")
+    f = repo / "plans" / ("month-%s.json" % ym)
+    if not f.exists():
+        print("ยังไม่มีแผนเดือน %s (%s) จึงไม่มีอะไรให้อัปเดต ต้องวางแผนเดือนใหม่ตามคู่มือก่อน" % (ym, f)); return
+    prev = json.loads(f.read_text(encoding="utf-8-sig"))
+    hol = {datetime.date.fromisoformat(x) for x in prev.get("holidays", [])}
+    title, cars = monitor_sheet.load(stock_file)
+    if len(cars) < 100:
+        print("ไฟล์สต็อกมีรถแค่ %d คัน น่าจะอ่านชีตไม่ครบ ไม่อัปเดตแผน" % len(cars)); return
+    cutoff = today.isoformat()
+    p = build(stock_file, shot_plates(cars), ym, hol, None, prev["rows"], cutoff)
+    pay = payload(p, hol, prev, cutoff)
+    if [r["id"] for r in pay["rows"]] != [r["id"] for r in prev["rows"]]:
+        print("โครงแผนไม่ตรงกับไฟล์เดิม (จำนวนแถวต่อวันเปลี่ยน) ไม่อัปเดตแผน ให้คนตรวจก่อน"); return
+    old = {r["id"]: r for r in prev["rows"]}
+    key = lambda r: (r["type"], r["model"], r["plate"])
+    changed = [r for r in pay["rows"] if key(r) != key(old[r["id"]])]
+    if any(r["shoot"] <= cutoff for r in changed):
+        print("พบแถวของวันที่ผ่านมาแล้วเปลี่ยน ไม่อัปเดตแผน"); return
+    print(title)
+    print("แผนเดือน %s · คงแถวถึงวันที่ %s ไว้ตามเดิม · รถในชีต %d คัน พร้อมขาย %d คัน · ทะเบียนที่ถ่ายแล้ว %d คัน" % (ym, cutoff, p["cars"], p["ready"], p["shot"]))
+    print("แถวที่เปลี่ยน %d จาก %d แถว (เฉพาะวันถ่ายหลังวันนี้)" % (len(changed), len(pay["rows"])))
+    for r in changed:
+        o = old[r["id"]]
+        print("  %s %-12s %s | %s | %s   (เดิม: %s | %s)" % (r["shoot"][5:], r["ch"], r["type"], r["model"] or "-", r["plate"] or "-", o["model"] or "-", o["plate"] or "-"))
+    bad = check(dict(p, rows=[dict(r, date=r["shoot"], week=next(w for w, ds, _ in p["weeks"] if r["shoot"] in ds), count=r["count"] or 1) for r in pay["rows"]]))
+    clash = [b for b in bad if "ชน" in b or "วันหยุด" in b]
+    print("ตรวจตามคู่มือ:", " · ".join(bad) if bad else "ผ่านทุกข้อ")
+    if clash:
+        print("มีข้อที่ต้องให้คนตรวจ ไม่อัปเดตแผน"); return
+    text = json.dumps(pay, ensure_ascii=False, indent=1) + "\n"
+    if "write" in opts:
+        month, rows, lives = plan_rows.clean_month(pay, (app.get_doc("config", "main") or {}).get("channels") or [])
+        have = {d["id"]: d["data"] for d in app.list_col("clips")[0]}
+        have_lives = {d["id"]: d["data"] for d in app.list_col("lives")[0]}
+        print("ปฏิทินในเครื่องนี้: เพิ่ม %d · อัปเดต %d · ไม่แตะ %d · เอาออก %d · ไลฟ์เพิ่ม %d" % plan_rows.apply_month(month, rows, lives, have, have_lives, app.set_doc, app.delete_doc, cutoff))
+    if "publish" in opts:
+        if not (repo / ".git").exists():
+            print("ไม่พบ git repo ที่ %s จึงส่งขึ้น GitHub ไม่ได้" % repo); return
+        rel = "plans/month-%s.json" % ym
+        f.write_text(text, encoding="utf8", newline="\n")
+        git("add", "--", rel)
+        if git("diff", "--cached", "--quiet", "--", rel).returncode == 0:
+            print("แผนเดือนเหมือนที่อยู่บน GitHub แล้ว ไม่ต้องส่ง"); return
+        c = git("commit", "-q", "-m", "อัปเดตแผนคอนเท้นเดือน %s จาก Monitor วันที่ %s (เฉพาะวันถ่ายหลังวันนี้)" % (ym, cutoff), "--", rel)
+        if c.returncode != 0:
+            print("commit ไม่สำเร็จ: " + (c.stderr or c.stdout).strip()[:200]); return
+        r = git("push", "origin", "HEAD:main")
+        print("ส่งแผนเดือนขึ้น GitHub แล้ว เว็บจริงจะนำเข้าเองภายใน 1 ถึง 2 นาที" if r.returncode == 0 else "push ไม่สำเร็จ (แผนยังไม่ขึ้นเว็บจริง): " + (r.stderr or r.stdout).strip()[-300:])
 
 
 def main(argv):
+    if len(argv) >= 3 and argv[1] == "update":
+        update(argv[2], argv[3:]); return
     if len(argv) < 4:
         print(__doc__); return
     hol = {datetime.date.fromisoformat(x) for x in (argv[4].split(",") if len(argv) > 4 and argv[4] else [])}
@@ -276,7 +415,7 @@ def main(argv):
     out.mkdir(parents=True, exist_ok=True)
     (out / ("month-%s.json" % p["month"])).write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf8")
     (out / ("แผนคอนเท้น-%s-ร่าง.md" % p["month"])).write_text(markdown(p), encoding="utf8")
-    (out / ("month-%s.plan.json" % p["month"])).write_text(json.dumps(payload(p), ensure_ascii=False, indent=1) + "\n", encoding="utf8", newline="\n")
+    (out / ("month-%s.plan.json" % p["month"])).write_text(json.dumps(payload(p, hol), ensure_ascii=False, indent=1) + "\n", encoding="utf8", newline="\n")
     print(p["title"])
     print("weeks", [(w, ds[0][8:] + "-" + ds[-1][8:], f) for w, ds, f in p["weeks"]])
     c = collections.Counter()
