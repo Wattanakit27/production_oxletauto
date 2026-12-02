@@ -2733,7 +2733,8 @@ document.addEventListener("click", e => {
   if(ds.lm){ const md = allLeadDays().filter(x => x.d.slice(0,7) === ds.lm); if(md.length){ LR.from = md[0].d; LR.to = md[md.length-1].d; } renderLead(); return; }
   if(ds.inboxImport !== undefined){ importInboxFromSheet(t); return; }
   if(ds.inm){ S.m += +ds.inm; if(S.m<0){S.m=11;S.y--;} if(S.m>11){S.m=0;S.y++;} render(); return; }
-  if(ds.ch !== undefined){ S.ch.clear(); if(ds.ch) S.ch.add(ds.ch); render(); savePrefs(); return; }
+  if(ds.ch !== undefined){ if(!ds.ch) S.ch.clear(); else if(S.ch.has(ds.ch)) S.ch.delete(ds.ch); else S.ch.add(ds.ch);   /* เลือกได้หลายช่อง: กดซ้ำ = เอาออก, "ทุกช่อง" = ล้าง */
+    render(); savePrefs(); return; }
   if(ds.st !== undefined){ ds.st === "__all" ? S.st.clear() : (S.st.has(ds.st) ? S.st.delete(ds.st) : S.st.add(ds.st)); render(); return; }
   if(ds.mode){ S.mode = ds.mode; document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode===S.mode))); render(); return; }
   if(ds.day){ openDay(ds.day); return; }
@@ -2854,7 +2855,7 @@ document.addEventListener("change", e => {
 });
 $("q").addEventListener("input", e => { S.q = e.target.value.trim(); render(); });
 function savePrefs(){ try{ localStorage.setItem("ox-prefs", JSON.stringify({tab:S.tab, ch:[...S.ch]})); }catch(_){} }
-try{ const p = JSON.parse(localStorage.getItem("ox-prefs")||"null"); if(p){ if(p.ch && p.ch[0]) S.ch.add(p.ch[0]); } }catch(_){}   /* เปิดมาเจอหน้า Dashboard เสมอ ไม่จำแท็บล่าสุด */
+try{ const p = JSON.parse(localStorage.getItem("ox-prefs")||"null"); if(p){ if(Array.isArray(p.ch)) p.ch.filter(Boolean).forEach(c => S.ch.add(c)); } }catch(_){}   /* เปิดมาเจอหน้า Dashboard เสมอ ไม่จำแท็บล่าสุด */
 
 /* ---------- boot ---------- */
 applyTheme(); renderBrand(); render();
