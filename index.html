@@ -1653,11 +1653,11 @@ function cardBtn(x){
 const F = (l,v,cls) => `<div class="f ${cls||""}"><dt>${l}</dt><dd>${esc(v || "-")}</dd></div>`;
 function whoLine(x){ return x.updatedBy ? `<div class="who" data-who="${esc(x.updatedBy)}">แก้ล่าสุด ${esc(new Date(x.updatedAt||0).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"}))}</div>` : ""; }
 function clipDetail(x){
-  return (PS.on && (x.shoot || x.date) ? `<div id="psAnchor" data-id="${esc(x.id)}" hidden></div>` : "") + `<div class="card glass" style="--c:${chColor(x.ch)}"><div class="h"><div class="ttl">${esc(x.ch)}</div><span class="badge s-${stCls(x.status||"")}">${esc(stLabel(x.status))}</span></div>
+  return (PS.on && (x.shoot || x.date) ? `<div id="psAnchor" data-id="${esc(x.id)}" hidden></div>` : "") + `<div class="card glass" style="--c:${chColor(x.ch)}"><div class="h" style="justify-content:flex-start;align-items:center"><div class="ttl">${esc(x.ch)}</div><span class="badge s-${stCls(x.status||"")}">${esc(stLabel(x.status))}</span><span style="flex:1"></span>${canWrite ? `<button type="button" class="btn primary" data-edit-clip="${esc(x.id)}" style="flex:none;padding:4px 14px;font-size:13px;min-height:0">แก้ไข</button>` : ""}</div>
     <div class="meta">ถ่าย ${fmt(x.shoot)}${x.shot?" (ถ่ายแล้ว)":""}${x.cam?" · ถ่ายด้วย "+esc(x.cam):""} · โพสต์ ${fmt(x.date)}</div>
     ${canWrite && db ? `<div class="qst" role="group" aria-label="สถานะ">${STATUSES.map(s => `<button type="button" class="qst-b s-${stCls(s)}" data-qst="${esc(s)}" data-id="${esc(x.id)}" aria-pressed="${(x.status || "") === s}">${esc(s)}</button>`).join("")}</div>` : ""}
     <dl class="fields">${F("หัวข้อคลิป",x.type)}${F("รุ่นรถ",x.model)}${F("ทะเบียนรถ",x.plate,"plate")}${F("HOOK",x.hook)}${F("เนื้อหา (STORY)",x.story)}${F("CTA",x.cta)}${F("พิธีกร",x.host)}${F("ผู้ดูแล",x.owner)}${x.note?F("หมายเหตุ",x.note):""}</dl>
-    ${platBlock(x)}${qMove("clip", x)}${whoLine(x)}${canWrite?`<div class="actions" style="margin-top:12px"><button class="btn primary" data-edit-clip="${esc(x.id)}">แก้ไข</button><button class="btn danger" data-qdel="${esc(x.id)}" data-kind="clip">ลบ</button><button class="btn" data-dup-clip="${esc(x.id)}">คัดลอกเป็นคลิปใหม่</button></div>`:""}</div>`;
+    ${platBlock(x)}${qMove("clip", x)}${whoLine(x)}${canWrite?`<div class="actions" style="margin-top:12px"><button class="btn danger" data-qdel="${esc(x.id)}" data-kind="clip">ลบ</button><button class="btn" data-dup-clip="${esc(x.id)}">คัดลอกเป็นคลิปใหม่</button></div>`:""}</div>`;
 }
 function platBlock(x){
   const n = postCount(x);
@@ -1837,6 +1837,7 @@ const dl = (id, arr) => `<datalist id="${id}">${uniq(arr.filter(Boolean)).map(o 
 function clipForm(x, isNew){
   x = x || {};
   return `<form class="edit card glass" data-form="clip" data-id="${esc(isNew ? "" : x.id)}" style="--c:${chColor(x.ch)}">
+    <div class="actions" style="margin:0 0 10px"><button type="submit" class="btn primary">${isNew?"เพิ่มคลิป":"บันทึก"}</button><button type="button" class="btn" data-cancel>ยกเลิก</button></div><p class="msg" role="status" style="margin:0 0 8px"></p>
     <div class="two"><label>วันที่โพสต์${dpField("date", x.date)}</label>
       <label>วันที่ถ่าย${dpField("shoot", x.shoot)}</label></div>
     <div class="fl">ช่องที่ลง${pickField("ch", channels(), x.ch||"", c => chColor(c))}</div>
@@ -1852,10 +1853,9 @@ function clipForm(x, isNew){
     <div class="fl">สถานะ${pickField("status", STATUSES, isNew && !x.status ? "รอถ่าย" : (x.status||""), s => stVar(s))}</div>
     <div class="fl">เครื่องที่ใช้ถ่าย${pickField("cam", CAMS, x.cam||"")}</div>
     <label class="cb"><input type="checkbox" name="shot" ${x.shot?"checked":""}> ถ่ายแล้ว</label>
-    <div class="actions"><button type="submit" class="btn primary">${isNew?"เพิ่มคลิป":"บันทึก"}</button><button type="button" class="btn" data-cancel>ยกเลิก</button>
-      <span class="grow"></span>${isNew?"":`<button type="button" class="btn danger" data-ask-del>ลบ</button>`}</div>
+    ${isNew?"":`<div class="actions"><span class="grow"></span><button type="button" class="btn danger" data-ask-del>ลบ</button></div>`}
     <div class="confirm" data-confirm hidden>ลบคลิปนี้ถาวร กู้คืนไม่ได้ <button type="button" class="btn danger" data-del="clip">ยืนยันลบ</button><button type="button" class="btn" data-keep>ไม่ลบ</button></div>
-    <p class="msg" role="status"></p>
+    
   </form>`;
 }
 /* คำแนะนำสำหรับช่องพิมพ์ (แทน datalist ของเบราว์เซอร์ ให้หน้าตาเข้ากับเว็บ) */
