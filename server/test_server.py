@@ -233,6 +233,11 @@ ck("lead table: day 1 keeps the stored Inbox number and adds up", rep[0][1] == "
 ck("lead table: future days are empty", rep[2] == ["03/11/2026"])
 ck("lead table: totals", rep[31][28] == "5" and rep[31][30] == "9" and lead.check(rep, datetime.date(2026, 11, 2)) == "")
 
+rep8, tot8 = lead.build_rows({1: {"guru": 3, "first": 2, "live_main": 4}}, prev, datetime.date(2026, 11, 1))
+ck("lead table: 8th channel sits after the old columns and is in the totals",
+   len(rep8[0]) == 34 and rep8[0][32] == "2" and rep8[0][2] == "3" and rep8[0][28] == "5" and rep8[0][30] == "9"
+   and rep8[31][32] == "2" and lead.check(rep8, datetime.date(2026, 11, 1)) == "")
+
 ok = all(results)
 print("\n%d checks, %s" % (len(results), "all passed" if ok else "%d FAILED" % results.count(False)))
 raise SystemExit(0 if ok else 1)

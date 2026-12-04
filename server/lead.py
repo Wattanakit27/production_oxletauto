@@ -25,9 +25,11 @@ MAP_FILE = Path(os.environ.get("OXLET_CHANNEL_MAP", HERE.parent / "db-bridge" / 
 BKK = datetime.timezone(datetime.timedelta(hours=7))
 
 COL = {"guru": 2, "boss": 5, "main": 8, "plate": 11, "sand": 14, "l888": 17, "newcar": 20,
-       "live_boss": 22, "live_main": 23, "live_guru": 24, "live_888": 25, "ads": 26}
-IN = [1, 4, 7, 10, 13, 16, 19]
-LD = [2, 5, 8, 11, 14, 17, 20]
+       "live_boss": 22, "live_main": 23, "live_guru": 24, "live_888": 25, "ads": 26, "first": 32}
+# the 8th channel (added 2026-12-04) sits after the old 31 columns: 31 Inbox, 32 Lead, 33 %; older months simply lack them
+W = 34
+IN = [1, 4, 7, 10, 13, 16, 19, 31]
+LD = [2, 5, 8, 11, 14, 17, 20, 32]
 LV = [22, 23, 24, 25, 26]
 SUM = IN + LD + LV + [27, 28, 30]
 DATE_RE = re.compile(r"^\d\d/\d\d/\d{4}$")
@@ -97,12 +99,12 @@ def query_counts(ym):
 
 
 def build_rows(counts, prev, today):
-    """The month table in the shape the page reads (31 columns, one row per day, blank row, total row)."""
+    """The month table in the shape the page reads (34 columns, one row per day, blank row, total row)."""
     y, m, dd = today.year, today.month, today.day
     dim = (datetime.date(y + (m == 12), m % 12 + 1, 1) - datetime.timedelta(days=1)).day
     dmy = lambda d: "%02d/%02d/%04d" % (d, m, y)
     prev_row = {r[0]: r for r in (prev.get("rep") or []) if r and DATE_RE.match(str(r[0] or ""))}
-    rep, tot = [], [0] * 31
+    rep, tot = [], [0] * W
     for d in range(1, dim + 1):
         key = dmy(d)
         p = prev_row.get(key, [])
@@ -110,7 +112,7 @@ def build_rows(counts, prev, today):
             rep.append([key])
             continue
         keep = lambda i: (str(p[i]).strip() if i < len(p) and re.match(r"^\d+$", str("" if p[i] is None else p[i]).strip()) else "")
-        r = [""] * 31
+        r = [""] * W
         r[0] = key
         for i in IN:
             r[i] = keep(i)
@@ -130,7 +132,7 @@ def build_rows(counts, prev, today):
         for i in SUM:
             tot[i] += num(r[i])
         rep.append(r)
-    t = [""] * 31
+    t = [""] * W
     t[0] = "รวมทั้งเดือน"
     for i in SUM:
         t[i] = fmt(tot[i])
@@ -174,7 +176,7 @@ def pull(get_doc, set_doc, today=None):
         prev = json.loads(cur["data"]) if cur and isinstance(cur.get("data"), str) else None
     except ValueError:
         prev = None
-    if not prev or not isinstance(prev.get("set"), list) or len(prev["set"]) != 7:
+    if not prev or not isinstance(prev.get("set"), list) or len(prev["set"]) < 7:
         return "ERROR the stored Lead document has no settings rows (import the data first: python manage.py import <folder>)"
     cmap = json.loads(MAP_FILE.read_text(encoding="utf8"))
     rows, total_rows, age = query_counts(ym)

@@ -2281,8 +2281,12 @@ async function saveConfig(patch){
 /* column indexes in 'รายงาน'!A:AE  (inbox, lead แชท, lead ไลฟ์) */
 const LEAD_COLS = [
   {in:1, ld:2, lv:24}, {in:4, ld:5, lv:22}, {in:7, ld:8, lv:23}, {in:10, ld:11, lv:null},
-  {in:13, ld:14, lv:null}, {in:16, ld:17, lv:25}, {in:19, ld:20, lv:null}
+  {in:13, ld:14, lv:null}, {in:16, ld:17, lv:25}, {in:19, ld:20, lv:null},
+  {in:31, ld:32, lv:null}   /* เฟิร์สอ๊อกเล็ตธ์ (เพิ่ม 4 ธ.ค. 2569): ต่อท้ายตาราง ไม่ขยับคอลัมน์เดิม เดือนเก่าไม่มีคอลัมน์นี้ = 0 */
 ];
+/* ตารางตั้งค่าที่เก็บไว้มี 7 ช่อง ช่องที่เพิ่มทีหลังต่อท้ายที่นี่ [ชื่อในตาราง, เป้าคลิป, เป้าไลฟ์, เป้า Lead, ชื่อช่องในปฏิทิน, เป้า Lead คลิป] */
+const LEAD_EXTRA_SET = [["TIKTOK เฟิร์สอ๊อกเล็ตธ์", "", "", "", "เฟิร์สอ๊อกเล็ตธ์", ""]];
+const setFix = v => Array.isArray(v) && v.length === 7 ? v.concat(LEAD_EXTRA_SET) : v;
 const PROD_GOALS = [300, 400, 500];   /* เป้า Lead ทีมโปรดักชันต่อเดือน เป็นขั้น */
 let repRows = null, setRows = null; const LR = {from:"", to:"", month:""};
 /* เป้ารายเดือนที่ตั้งในเว็บ เก็บใน config/main ฟิลด์ goals แยกตามเดือน {"2026-11": {ch:{g:{cl,c,ll,l},...}, prod:[...]}}
@@ -2383,7 +2387,7 @@ function maybeCacheLead(){
 function applyLeadMonths(snap){
   const m = {};
   for(const d of snap.docs){ const c = d.data(); if(typeof c.data !== "string") continue;
-    try{ const p = JSON.parse(c.data); if(Array.isArray(p.rep) && Array.isArray(p.set)){ m[d.id] = {rep:p.rep, set:p.set, at:c.at || null}; leadMonthStr[d.id] = c.data; } }catch(_){} }
+    try{ const p = JSON.parse(c.data); if(Array.isArray(p.rep) && Array.isArray(p.set)){ m[d.id] = {rep:p.rep, set:setFix(p.set), at:c.at || null}; leadMonthStr[d.id] = c.data; } }catch(_){} }
   leadMonths = m;
   if(!snap.metadata || !snap.metadata.fromCache) loaded.leadm = true;
   if(S.tab === "lead" || S.tab === "inbox") render();
@@ -2395,13 +2399,13 @@ function applyLeadCache(snap){
   try{
     const p = JSON.parse(c.data); leadCacheStr = c.data; leadCacheAt = c.at || null; leadCacheSrc = c.src || "";
     if(Array.isArray(p.rep)) repRows = p.rep;
-    if(!liveLead.set && Array.isArray(p.set)) setRows = p.set;
+    if(!liveLead.set && Array.isArray(p.set)) setRows = setFix(p.set);
     else if(liveLead.set) maybeCacheLead();
     if(S.tab === "lead" || S.tab === "inbox") render();
   }catch(_){}
 }
 /* Inbox ที่แอดมินกรอกในเว็บ (ลำดับเดียวกับ LEAD_COLS) — ถ้าวันไหนยังไม่กรอกในเว็บ ใช้ตัวเลขจากชีทแทน */
-const INBOX_KEYS = [{k:"g",n:"Guru"},{k:"boss",n:"ช่องขายบอส"},{k:"main",n:"ช่องหลัก"},{k:"plate",n:"ทะเบียนเทพ"},{k:"sand",n:"แซน"},{k:"l888",n:"ออโต้ไลฟ์ 888"},{k:"newcar",n:"รถเข้าใหม่"}];
+const INBOX_KEYS = [{k:"g",n:"Guru"},{k:"boss",n:"ช่องขายบอส"},{k:"main",n:"ช่องหลัก"},{k:"plate",n:"ทะเบียนเทพ"},{k:"sand",n:"แซน"},{k:"l888",n:"ออโต้ไลฟ์ 888"},{k:"newcar",n:"รถเข้าใหม่"},{k:"first",n:"เฟิร์สอ๊อกเล็ตธ์"}];
 let inbox = {}, inboxDirty = false; const inboxQ = {};
 /* ช่องที่กรอกแล้วแต่ยังส่งไม่ถึงฐานข้อมูล: เก็บทับข้อมูลที่เข้ามาใหม่ไว้ก่อน กันค่าที่เพิ่งกรอกหายระหว่างรอ */
 const inboxPend = {};
@@ -2576,11 +2580,11 @@ function renderLead(){
     </div>
     ${(() => {
       /* Lead ทีมโปรดักชัน = คลิป TikTok ทุกช่อง ยกเว้น แซน และ ทะเบียน + ไลฟ์ทุกช่อง ยกเว้น ช่องขายบอส
-         ลำดับช่องใน rows: 0 Guru, 1 ขายบอส, 2 ช่องหลัก, 3 ทะเบียน, 4 แซน, 5 ไลฟ์ 888, 6 รถเข้าใหม่ */
+         ลำดับช่องใน rows: 0 Guru, 1 ขายบอส, 2 ช่องหลัก, 3 ทะเบียน, 4 แซน, 5 ไลฟ์ 888, 6 รถเข้าใหม่, 7 เฟิร์สอ๊อกเล็ตธ์ (ไม่นับ เหมือนแซน) */
       /* การ์ดนี้แสดงยอดทั้งเดือนเสมอ ไม่ขึ้นกับช่วงวันที่ที่เลือก */
       const msum = c => c === null ? 0 : mdays.reduce((a,x) => a + num(x.r[c]), 0);
       const mrows = rows.map((r,i) => ({name:r.name, hasLive:r.hasLive, lead:msum(LEAD_COLS[i].ld), liveLead:msum(LEAD_COLS[i].lv)}));
-      const clipCh = mrows.filter((_,i) => i !== 3 && i !== 4), liveCh = mrows.filter((r,i) => i !== 1 && r.hasLive);
+      const clipCh = mrows.filter((_,i) => i !== 3 && i !== 4 && i !== 7), liveCh = mrows.filter((r,i) => i !== 1 && r.hasLive);
       const pClip = clipCh.reduce((a,r) => a + r.lead, 0), pLive = liveCh.reduce((a,r) => a + r.liveLead, 0);
       const short = r => r.name.replace(/^TIKTOK\s*/i, "");
       /* เป้าเป็นขั้น คิดจากยอดทั้งเดือนที่กำลังดู (ไม่ขึ้นกับช่วงวันที่ที่เลือก) */
@@ -2593,7 +2597,7 @@ function renderLead(){
       return `<div class="prodcard glass"><div class="pc-main"><span class="pc-l">Lead ทีมโปรดักชัน</span><b>${pClip + pLive}</b>
           <span class="pc-s">ทั้งเดือน · ${fmt(mlo)} ถึง ${fmt(mhi)}</span></div>
         <div class="pc-parts">
-          <div><span class="pc-l">จากคลิป</span><b>${pClip}</b><span class="pc-s">${clipCh.map(r => esc(short(r)) + " " + r.lead).join(" · ")}</span><span class="pc-x">ไม่นับ แซน และ ทะเบียน</span></div>
+          <div><span class="pc-l">จากคลิป</span><b>${pClip}</b><span class="pc-s">${clipCh.map(r => esc(short(r)) + " " + r.lead).join(" · ")}</span><span class="pc-x">ไม่นับ แซน ทะเบียน และ เฟิร์สอ๊อกเล็ตธ์</span></div>
           <div><span class="pc-l">จากไลฟ์</span><b>${pLive}</b><span class="pc-s">${liveCh.map(r => esc(short(r)) + " " + r.liveLead).join(" · ")}</span><span class="pc-x">ไม่นับ ไลฟ์ช่องขายบอส</span></div>
         </div>${goals}</div>`; })()}
     <div class="stats">${stat(tInbox,"Inbox รวม",0)}${stat(tLead,"Lead จากแชท",1)}${stat(tLiveLead,"Lead จากไลฟ์",2)}${stat(allLead,"Lead ทั้งหมด (รวมแอด "+ads+")",3)}${stat(tInbox ? Math.round(tLeadI/tInbox*100)+"%" : "-","Lead ÷ Inbox (วันที่กรอก Inbox)",4)}${stat(tClipT+tLiveT ? Math.round((tLead+tLiveLead)/(tClipT+tLiveT)*100)+"%" : "-","ทำได้เทียบเป้า",5)}</div>
@@ -2918,7 +2922,7 @@ fetch("data.json").then(r => r.json()).then(d => { if(!leadRaw){ leadRaw = d.lea
     if(ev.type === "data"){ const p = ev.result && ev.result.payload; if(p && Array.isArray(p.values)){ fn(p.values); if(S.tab==="lead") render(); } }
   }, {cache:{staleTime:120000, gcTime:3600000}, refetchInterval:300000});
   /* ยอด Lead รายวันไม่อ่านจากชีทรายงานแล้ว ดู maybeCacheLead */
-  watch("'ตั้งค่า'!J8:O14", v => { setRows = v; liveLead.set = true; maybeCacheLead(); });
+  watch("'ตั้งค่า'!J8:O14", v => { setRows = setFix(v); liveLead.set = true; maybeCacheLead(); });
   /* รุ่นรถในสต็อก: แถวรถคือแถวที่คอลัมน์ A เป็นรหัส CSxxxxx คอลัมน์ B คือรุ่น · อ่านใหม่ทุก 30 นาที */
   mcp.watchTool("Google Sheets", "get_values", {spreadsheetId:SHEET_STOCK, range:STOCK_RANGE}, ev => {
     if(ev.type !== "data") return; const p = ev.result && ev.result.payload; if(!p || !Array.isArray(p.values)) return;
@@ -3054,7 +3058,8 @@ async function restoreCheck(){
       .filter(x => x.id ? !haveL.has(x.id) : !lives.some(w => sameKey(w, x.data, ["date","time","ch","model"])));
     const pi = [];
     for(const r of ib){ const d = isoOk(g(r,0)); if(!d) continue; const web = inbox[d] || {}, patch = {};
-      INBOX_KEYS.forEach((K,i) => { const v = g(r,1+i); if(/^\d+$/.test(v) && !hasVal(web[K.k])) patch[K.k] = +v; });
+      INBOX_KEYS.forEach((K,i) => { if(i >= 7 && r.length < 3 + i) return;   /* ชีทสำรองรุ่นเก่ามี 7 ช่อง คอลัมน์ถัดไปคือ "รวม" */
+        const v = g(r,1+i); if(/^\d+$/.test(v) && !hasVal(web[K.k])) patch[K.k] = +v; });
       if(Object.keys(patch).length) pi.push({d, data:{...web, ...patch}}); }
     restore.plan = {clips:pc, lives:pl, inbox:pi};
     const n = pc.length + pl.length + pi.length;
