@@ -1355,6 +1355,56 @@ function wlImage(mode){
     }).catch(hint);
   }, "image/png");
 }
+/* คัดลอกตารางของ Dashboard เป็นรูป: อ่านตัวเลขจากตารางบนหน้า แล้ววาดลง canvas พื้นขาว (ไม่ใช้ไลบรารีภายนอก) */
+function tblImage(btn){
+  const h = btn.closest("h2"); let box = h; while(box && !(box.classList && box.classList.contains("tablebox"))) box = box.nextElementSibling;
+  const tb = box && box.querySelector("table"); if(!tb || !tb.tHead || !tb.tBodies[0]) return toast("ยังไม่มีตารางให้คัดลอก");
+  const title = [...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").replace(/\s+/g, " ").trim();
+  const head = [...tb.tHead.rows[0].cells].map(c => c.textContent.split("\n").map(x => x.trim()).filter(Boolean));
+  const body = [...tb.tBodies[0].rows].map(tr => ({total:tr.classList.contains("total"), cells:[...tr.cells].map(td => {
+    const pc = td.querySelector(".pcell"), g = td.querySelector(".gc, .pcell"), dot = td.querySelector(".chdot"), bi = td.querySelector(".bar i");
+    return {t:(pc ? pc.textContent : td.textContent).replace(/\s+/g, " ").trim(), tone:g ? ((g.className.match(/g-(ok|warn|bad)/) || [])[1] || "") : "",
+      dot:dot ? getComputedStyle(dot).getPropertyValue("--c").trim() : "", bar:bi ? parseFloat(bi.style.width) || 0 : null}; })}));
+  const n = head.length, last = n - 1, F = getComputedStyle(document.body).fontFamily || "sans-serif", font = (w, px) => w + " " + px + "px " + F;
+  const TONE = {ok:["#dff5e9","#15804c"], warn:["#fdebd0","#b45f06"], bad:["#fde2e2","#c0392b"]};
+  const cv = document.createElement("canvas"), ctx = cv.getContext("2d"), P = 26, RH = 44, HH = 58, TH = 54, BAR = 96, K = 2;
+  const wd = (t, f) => { ctx.font = f; return ctx.measureText(t).width; };
+  const cw = head.map((hl, j) => { let w = Math.max(0, ...hl.map(t => wd(t, font(600, 13))));
+    for(const r of body){ const c = r.cells[j]; if(!c) continue; w = Math.max(w, wd(c.t, font(r.total || c.tone ? 700 : 400, 15)) + (c.tone ? 22 : 0) + (c.dot ? 22 : 0)); }
+    return Math.ceil(w) + (j === last ? BAR + 44 : j === 0 ? 30 : 34); });
+  const W = P * 2 + cw.reduce((a, b) => a + b, 0), H = P + TH + HH + body.length * RH + P;
+  cv.width = W * K; cv.height = H * K; ctx.scale(K, K);
+  const rr = (x, y, w, hh, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + hh, r); ctx.arcTo(x + w, y + hh, x, y + hh, r); ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.textBaseline = "middle";
+  ctx.fillStyle = "#1b1530"; ctx.font = font(700, 20); ctx.textAlign = "left"; ctx.fillText("Oxlet · " + title, P, P + 18);
+  const xs = []; cw.reduce((x, w, j) => (xs[j] = x, x + w), P);
+  let y = P + TH;
+  ctx.fillStyle = "#6b6485"; ctx.font = font(600, 13);
+  head.forEach((hl, j) => { ctx.textAlign = j ? "right" : "left"; const x = j ? xs[j] + cw[j] : xs[j];
+    hl.forEach((t, k) => ctx.fillText(t, x, y + HH - 14 - (hl.length - 1 - k) * 17)); });
+  y += HH;
+  for(const r of body){
+    ctx.strokeStyle = "#e7e3f1"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(P, y + .5); ctx.lineTo(W - P, y + .5); ctx.stroke();
+    r.cells.forEach((c, j) => { if(j >= n) return; const mid = y + RH / 2; let xr = xs[j] + cw[j];
+      ctx.font = font(r.total || c.tone ? 700 : 400, 15);
+      if(j === 0){ let x = xs[0]; if(c.dot){ ctx.fillStyle = c.dot || "#888"; rr(x, mid - 6, 12, 12, 3); ctx.fill(); x += 22; }
+        ctx.fillStyle = "#1b1530"; ctx.textAlign = "left"; ctx.fillText(c.t, x, mid); return; }
+      if(j === last && c.bar !== null){ const tn = TONE[c.tone] || ["#eee","#555"];
+        ctx.fillStyle = "#e9e6f2"; rr(xr - BAR, mid - 3, BAR, 6, 3); ctx.fill();
+        if(c.bar > 0){ ctx.fillStyle = tn[1]; rr(xr - BAR, mid - 3, Math.max(BAR * Math.min(c.bar, 100) / 100, 6), 6, 3); ctx.fill(); }
+        xr -= BAR + 10; }
+      if(!c.t) return;
+      if(c.tone){ const tn = TONE[c.tone], w = wd(c.t, ctx.font) + 22; ctx.fillStyle = tn[0]; rr(xr - w, mid - 14, w, 28, 9); ctx.fill();
+        ctx.fillStyle = tn[1]; ctx.textAlign = "center"; ctx.fillText(c.t, xr - w / 2, mid + 1); return; }
+      ctx.fillStyle = "#1b1530"; ctx.textAlign = "right"; ctx.fillText(c.t, xr, mid + 1); });
+    y += RH;
+  }
+  const hint = () => toast("คัดลอกรูปจากปุ่มไม่ได้ในเบราว์เซอร์นี้");
+  cv.toBlob(blob => { if(!blob) return hint();
+    try{ if(navigator.clipboard && window.ClipboardItem) navigator.clipboard.write([new ClipboardItem({"image/png":blob})]).then(() => toast("คัดลอกรูปแล้ว วางในกลุ่มได้เลย"), hint); else hint(); }catch(_){ hint(); }
+  }, "image/png");
+  return cv;
+}
 /* ปฏิทินเล็กในฟอร์มสรุปงาน: กดคลิปในวันไหนก็ได้ ชื่องานจะถูกกรอกให้ */
 let WLC = {open:false, ym:"", ch:"", hide:true};
 function wlCalDraw(){
@@ -2605,11 +2655,11 @@ function renderLead(){
       <div class="chartcard glass"><div class="ch-h"><h3>Inbox และ Lead รายวัน</h3><span class="lgd"><i style="background:color-mix(in srgb,var(--brand1) 30%,transparent)"></i>Inbox<i style="background:var(--brand2)"></i>Lead ทั้งหมด</span></div>${dailyChart(sel)}</div>
       <div class="chartcard glass"><div class="ch-h"><h3>Lead เทียบเป้า แยกช่อง</h3><span class="lgd">คลิป + ไลฟ์</span></div>${channelBars(rows)}</div>
     </div>
-    <h2 class="sec">คลิป · ${fmt(LR.from)} ถึง ${fmt(LR.to)}${isAdmin ? ` <button class="btn" data-goals style="margin-left:8px;vertical-align:middle;font-family:inherit;font-weight:500;font-size:12px;line-height:1.2;padding:4px 10px;border-radius:999px">ตั้งเป้ารายเดือน</button>` : ""}</h2>
+    <h2 class="sec">คลิป · ${fmt(LR.from)} ถึง ${fmt(LR.to)}${isAdmin ? ` <button class="btn" data-goals style="margin-left:8px;vertical-align:middle;font-family:inherit;font-weight:500;font-size:12px;line-height:1.2;padding:4px 10px;border-radius:999px">ตั้งเป้ารายเดือน</button>` : ""} <button class="btn" data-timg="copy" style="margin-left:8px;vertical-align:middle;font-family:inherit;font-weight:500;font-size:12px;line-height:1.2;padding:4px 10px;border-radius:999px">คัดลอกรูป</button></h2>
     <div class="tlegend"><span><i style="background:var(--ok)"></i>ถึงเป้า (100% ขึ้นไป)</span><span><i style="background:var(--warn)"></i>ใกล้เป้า (70–99%)</span><span><i style="background:var(--bad)"></i>ต่ำกว่าเป้า (ต่ำกว่า 70%)</span></div>
     <div class="tablebox glass"><table><thead><tr><th>Platform</th><th>เป้า LEAD\n(ทั้งเดือน)</th><th>เป้า LEAD\nช่วงที่เลือก</th><th>LEAD ที่ได้</th><th>เป้า\nLEAD/คลิป</th><th>LEAD/คลิป</th><th>เป้าคลิป\nช่วงที่เลือก</th><th>คลิป\nที่ลงแล้ว</th><th>Inbox</th><th>Lead\n÷ Inbox</th><th>ทำได้เทียบเป้า</th></tr></thead>
       <tbody>${clipRows}<tr class="total"><td>รวม</td><td>${tot("clipLeadT")}</td><td>${tClipT}</td><td>${tLead}</td><td></td><td>${tPosted ? (tLead/tPosted).toFixed(1) : "-"}</td><td>${R(tot("rClip"))}</td><td>${tPosted}</td><td>${tInbox}</td><td>${tInbox ? Math.round(tLeadI/tInbox*100)+"%" : "-"}</td><td>${bar(pct(tLead,tClipT))}</td></tr></tbody></table></div>
-    <h2 class="sec">ไลฟ์สด</h2>
+    <h2 class="sec">ไลฟ์สด · ${fmt(LR.from)} ถึง ${fmt(LR.to)} <button class="btn" data-timg="copy" style="margin-left:8px;vertical-align:middle;font-family:inherit;font-weight:500;font-size:12px;line-height:1.2;padding:4px 10px;border-radius:999px">คัดลอกรูป</button></h2>
     <div class="tablebox glass"><table><thead><tr><th>Platform</th><th>เป้า LEAD\nช่วงที่เลือก</th><th>LEAD ที่ได้</th><th>LEAD/ไลฟ์</th><th>เป้าไลฟ์\nช่วงที่เลือก</th><th>ไลฟ์ไปแล้ว</th><th>% ทำได้</th><th>ทำได้เทียบเป้า</th></tr></thead>
       <tbody>${liveRows}<tr class="total"><td>รวม</td><td>${tLiveT}</td><td>${tLiveLead}</td><td></td><td></td><td>${liveList.reduce((a,r)=>a+r.liveDone,0)}</td><td></td><td>${bar(pct(tLiveLead,tLiveT))}</td></tr></tbody></table></div>
     <h2 class="sec">รายวัน</h2>
@@ -2751,6 +2801,7 @@ document.addEventListener("click", e => {
   if(ds.wlToday !== undefined){ S.wd = iso(new Date()); renderWork(true); return; }
   if(ds.wlCopy !== undefined){ wlCopy(); return; }
   if(ds.wlImg){ wlImage(ds.wlImg); return; }
+  if(ds.timg){ (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => tblImage(t)); return; }
   if(ds.wlEdit){ wlEditOpen(ds.wlEdit); return; }
   if(ds.wlSave){ wlEditSave(ds.wlSave); return; }
   if(ds.wlCancel !== undefined){ wlEditId = ""; renderWork(true); return; }
