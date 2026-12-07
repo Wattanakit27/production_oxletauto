@@ -14,7 +14,7 @@
   --field-bg:#f3effc; --field-border:#cfc2ee; --field-hover:#b39ce6; --label:#4a3f63;
   --blob1:#c9b6ff; --blob2:#e7d4ff; --blob3:#f8d3f5; --blob4:#d6dcff;
   --ok:#1f9d55; --ok-bg:rgba(34,170,95,.16); --warn:#e8890c; --warn-bg:rgba(245,150,30,.18);
-  --bad:#e0413a; --bad-bg:rgba(230,65,58,.14); --info:#7c4ddb; --info-bg:rgba(124,77,219,.14); --none:#8a8f9c; --none-bg:rgba(120,125,140,.14);
+  --bad:#e0413a; --bad-bg:rgba(230,65,58,.14); --info:#7c4ddb; --info-bg:rgba(124,77,219,.14); --none:#8a8f9c; --none-bg:rgba(120,125,140,.14); --shot:#0e9aa7; --shot-bg:rgba(14,154,167,.14);
   --c1:#e0502f; --c2:#7a4cc2; --c3:#0d8c86; --c4:#b7791f; --c5:#c2347a; --c6:#2f6fd1; --c7:#4f7a28; --c8:#6b7380;
   --display:"Anuphan","IBM Plex Sans Thai",system-ui,sans-serif;
   --body:"IBM Plex Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -30,7 +30,7 @@
   --field-bg:rgba(255,255,255,.07); --field-border:rgba(255,255,255,.2); --field-hover:rgba(190,170,255,.5); --label:#c9bfe0;
   --blob1:#3b1d80; --blob2:#5b1f8a; --blob3:#6d1d63; --blob4:#22307a;
   --ok:#73d9a0; --ok-bg:rgba(60,200,120,.16); --warn:#f3be62; --warn-bg:rgba(240,170,60,.17);
-  --bad:#f39088; --bad-bg:rgba(240,100,90,.16); --info:#8fbcf6; --info-bg:rgba(100,150,240,.17); --none:#a5b1b8; --none-bg:rgba(160,175,185,.14);
+  --bad:#f39088; --bad-bg:rgba(240,100,90,.16); --info:#8fbcf6; --info-bg:rgba(100,150,240,.17); --none:#a5b1b8; --none-bg:rgba(160,175,185,.14); --shot:#5fd3dc; --shot-bg:rgba(80,200,215,.16);
   --c1:#f27c5f; --c2:#b08ef2; --c3:#4fc9c2; --c4:#e8b25a; --c5:#ef7cb3; --c6:#7eaaf3; --c7:#98c86c; --c8:#a5b1b8;
   color-scheme:dark }}
 :root[data-theme="dark"]{
@@ -41,7 +41,7 @@
   --field-bg:rgba(255,255,255,.07); --field-border:rgba(255,255,255,.2); --field-hover:rgba(190,170,255,.5); --label:#c9bfe0;
   --blob1:#3b1d80; --blob2:#5b1f8a; --blob3:#6d1d63; --blob4:#22307a;
   --ok:#73d9a0; --ok-bg:rgba(60,200,120,.16); --warn:#f3be62; --warn-bg:rgba(240,170,60,.17);
-  --bad:#f39088; --bad-bg:rgba(240,100,90,.16); --info:#8fbcf6; --info-bg:rgba(100,150,240,.17); --none:#a5b1b8; --none-bg:rgba(160,175,185,.14);
+  --bad:#f39088; --bad-bg:rgba(240,100,90,.16); --info:#8fbcf6; --info-bg:rgba(100,150,240,.17); --none:#a5b1b8; --none-bg:rgba(160,175,185,.14); --shot:#5fd3dc; --shot-bg:rgba(80,200,215,.16);
   --c1:#f27c5f; --c2:#b08ef2; --c3:#4fc9c2; --c4:#e8b25a; --c5:#ef7cb3; --c6:#7eaaf3; --c7:#98c86c; --c8:#a5b1b8;
   color-scheme:dark }
 
@@ -241,8 +241,8 @@ button.card:hover{transform:translateY(-2px)}
 .card .meta{font-size:12px;color:var(--muted);margin-top:2px}
 .badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
 .s-ok{background:var(--ok-bg);color:var(--ok)} .s-warn{background:var(--warn-bg);color:var(--warn)}
-.s-bad{background:var(--bad-bg);color:var(--bad)} .s-info{background:var(--info-bg);color:var(--info)} .s-none{background:var(--none-bg);color:var(--none)}
-.d-ok{background:var(--ok)} .d-warn{background:var(--warn)} .d-bad{background:var(--bad)} .d-info{background:var(--info)} .d-none{background:var(--none)}
+.s-bad{background:var(--bad-bg);color:var(--bad)} .s-info{background:var(--info-bg);color:var(--info)} .s-none{background:var(--none-bg);color:var(--none)} .s-shot{background:var(--shot-bg);color:var(--shot)}
+.d-ok{background:var(--ok)} .d-warn{background:var(--warn)} .d-bad{background:var(--bad)} .d-info{background:var(--info)} .d-none{background:var(--none)} .d-shot{background:var(--shot)}
 .fields{display:grid;gap:9px;margin:10px 0 0}
 .f dt{font-size:11px;color:var(--muted);letter-spacing:.04em}
 .f dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -397,6 +397,24 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 #calView:not([data-cview="table"]) #planView{display:none}
 #calView[data-cview="round"] :is(#cal,#mviewSeg,#dstrip,#dayview,#agenda,#undated,#legend,#emptyBox,#prev,#next,#monthTitle,#addBtn){display:none !important}
 #calView:not([data-cview="round"]) #roundView{display:none}
+/* รถช่องขาย: รายการรถช่องขายบอสของสัปดาห์ (พฤ.–พ.) ไว้ให้ตากล้องดูว่าต้องถ่ายรุ่นไหน คันไหน */
+#calView[data-cview="cars"] :is(#cal,#mviewSeg,#dstrip,#dayview,#agenda,#undated,#legend,#emptyBox,#prev,#next,#monthTitle,#addBtn,#shotBox){display:none !important}
+#calView:not([data-cview="cars"]) #carsView{display:none}
+#carsView .cw-bar{display:flex;align-items:center;gap:8px;margin:4px 0 12px}
+#carsView .cw-bar h3{margin:0;font-size:17px;flex:1;text-align:center}
+#carsView .cw-list{display:grid;gap:10px}
+#carsView .cw-m{padding:12px 14px}
+#carsView .cw-m h4{margin:0 0 8px;font-size:17px;display:flex;align-items:baseline;gap:8px}
+#carsView .cw-m h4 .n{font-size:13px;font-weight:400;opacity:.65}
+#carsView .cw-cars{display:flex;flex-wrap:wrap;gap:6px}
+#carsView .cw-car{display:inline-flex;flex-direction:column;align-items:stretch;gap:6px;width:168px;border:1px solid var(--glass-edge);background:var(--glass-strong);border-radius:12px;padding:6px;font:inherit;font-size:14px;color:inherit;cursor:pointer;text-align:left}
+#carsView .cw-car img,#carsView .cw-car .noimg{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block;background:var(--none-bg)}
+#carsView .cw-car .noimg{display:grid;place-items:center;font-size:12px;opacity:.6}
+#carsView .cw-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 4px 2px}
+#carsView .cw-car b{font-size:15px}
+#carsView .cw-car .d{opacity:.7;font-size:13px}
+#carsView .cw-car.done{opacity:.5}
+#carsView .cw-car.done b{text-decoration:line-through}
 /* รอบพฤหัสถึงพุธ และแผงสคริปต์ตามแผน */
 .rd-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .rd-top b{font-family:var(--display);font-size:17px}
@@ -881,7 +899,7 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
       <button class="iconbtn" id="prev" aria-label="เดือนก่อน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
       <h2 id="monthTitle"></h2>
       <button class="iconbtn" id="next" aria-label="เดือนถัดไป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></button>
-      <div class="seg" id="cviewSeg" hidden><button data-cview="cal" aria-pressed="true">ปฏิทิน</button><button data-cview="table" aria-pressed="false">ตารางแผน</button><button data-cview="round" aria-pressed="false" id="roundTabBtn" hidden>รอบขายบอส</button></div>
+      <div class="seg" id="cviewSeg" hidden><button data-cview="cal" aria-pressed="true">ปฏิทิน</button><button data-cview="table" aria-pressed="false">ตารางแผน</button><button data-cview="cars" aria-pressed="false">รอถ่าย</button><button data-cview="round" aria-pressed="false" id="roundTabBtn" hidden>รอบขายบอส</button></div>
       <span class="grow"></span>
       <button class="btn" id="presentBtn" hidden>โหมดพรีเซนต์</button>
       <button class="btn primary" id="addBtn" hidden>+ เพิ่มคลิป</button>
@@ -890,6 +908,7 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
     <div id="emptyBox"></div>
     <div id="planView"></div>
     <div id="roundView"></div>
+    <div id="carsView"></div>
     <div class="cal" id="cal"></div>
     <div class="seg mview" id="mviewSeg"><button data-mview="day" aria-pressed="true">รายวัน</button><button data-mview="month" aria-pressed="false">ทั้งเดือน</button></div>
     <div class="dstrip" id="dstrip" aria-label="เลือกวัน"></div>
@@ -919,9 +938,9 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
 const START_Y = 2026, START_M = 11;          /* เริ่มเดือน ธันวาคม 2569 */
 const DEFAULT_CHANNELS = ["ช่องขายบอส","ช่อง Guru","ช่องหลัก","ช่องแซน","ช่องไลฟ์ 888","ช่องบอสเจมส์ทะเบียน","รถเข้าใหม่"];
 const TYPES = ["ขาย","ไฟแนนซ์","รับซื้อ","รีวิวรอบคัน","มุมมอง","คุยลูกค้า","ตรวจรถ","vs","Real","คอแลป","ความรู้เอ็นเตอร์เทน","ป้ายทะเบียน","ตัดไลฟ์สด","คอนเท้นเสริม"];
-const STATUSES = ["รอถ่าย","รอตัด","รอลง","ลงแล้ว","ติดปัญหา"];
+const STATUSES = ["รอถ่าย","ถ่ายแล้ว","รอตัด","รอลง","ลงแล้ว","ติดปัญหา"];
 const CAMS = ["iPhone 15","iPhone 16","เครื่องบอส"];   /* เครื่องที่ใช้ถ่ายคลิป เก็บในฟิลด์ cam */
-const STATUS_CLS = {"ลงแล้ว":"ok","รอลง":"info","รอตัด":"warn","ติดปัญหา":"bad","รอถ่าย":"none","":"none"};
+const STATUS_CLS = {"ลงแล้ว":"ok","รอลง":"info","รอตัด":"warn","ถ่ายแล้ว":"shot","ติดปัญหา":"bad","รอถ่าย":"none","":"none"};
 const stVar = s => "var(--" + (STATUS_CLS[s] || "info") + ")";
 const LIVE_TIMES = ["กลางวัน","กลางคืน","ไม่ได้ไลฟ์"];
 /* แพลตฟอร์มที่แอดมินติ๊กว่าลงแล้ว (ตามคอลัมน์ในชีทเดิม) */
@@ -945,7 +964,7 @@ const PALETTE = ["--c1","--c2","--c3","--c4","--c5","--c6","--c7","--c8"];
 /* ---------- state ---------- */
 const now = new Date();
 const startAt = new Date(START_Y, START_M, 1);
-const S = {tab:"lead", ch:new Set(), st:new Set(), mode:"post", q:"", y: now.getFullYear(), m: now.getMonth(), mview:"day", day:"", sf:{from:"", to:""}, cview:"cal", sfOpen:false, wd:"", pf:{week:0, host:"", type:"", shot:""}};
+const S = {tab:"lead", ch:new Set(), st:new Set(), mode:"post", q:"", y: now.getFullYear(), m: now.getMonth(), mview:"day", day:"", sf:{from:"", to:""}, cview:"cal", cw:"", sfOpen:false, wd:"", pf:{week:0, host:"", type:"", shot:""}};
 try{ if(localStorage.getItem("ox-mview") === "month") S.mview = "month"; }catch(_){}
 let clips = [], lives = [], config = {channels:DEFAULT_CHANNELS.slice(), logo:"orbit", goals:{}};
 let db = null, user = null, mcp = null, canWrite = false, isAdmin = false, myId = null;
@@ -1063,6 +1082,8 @@ function render(anim){
   $("cviewSeg").hidden = S.tab !== "clips"; $("presentBtn").hidden = !tbl;
   document.querySelectorAll("#cviewSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cview === S.cview)));
   if(tbl) renderPlan(list); else { $("planView").innerHTML = ""; if(document.body.classList.contains("present")) document.body.classList.remove("present"); }
+  const cars = S.tab === "clips" && S.cview === "cars";
+  if(cars){ $("calView").dataset.cview = "cars"; renderCars(); } else $("carsView").innerHTML = "";
   $("addBtn").hidden = !canWrite;
   $("addBtn").textContent = S.tab === "lives" ? "+ เพิ่มไลฟ์" : "+ เพิ่มคลิป";
 }
@@ -1093,8 +1114,8 @@ function renderStats(list){
   } else {
     const c = s => mon.filter(x => (x.status||"") === s).length;
     $("stats").innerHTML = stat(mon.length,"คลิปใน "+mname,0) + stat(c("ลงแล้ว"),"ลงแล้ว",1) + stat(c("รอลง"),"รอลง",2) +
-      stat(c("รอตัด"),"รอตัด",3) + stat(c("รอถ่าย"),"รอถ่าย",4) + stat(c("ติดปัญหา"),"ติดปัญหา",5) +
-      stat(list.filter(x=>!dateOf(x)).length, S.mode==="post"?"ยังไม่มีวันโพสต์":"ยังไม่มีวันถ่าย",6);
+      stat(c("รอตัด"),"รอตัด",3) + stat(c("ถ่ายแล้ว"),"ถ่ายแล้ว",4) + stat(c("รอถ่าย"),"รอถ่าย",5) + stat(c("ติดปัญหา"),"ติดปัญหา",6) +
+      stat(list.filter(x=>!dateOf(x)).length, S.mode==="post"?"ยังไม่มีวันโพสต์":"ยังไม่มีวันถ่าย",7);
   }
 }
 /* ตารางแผน: คลิปของเดือนที่ดูอยู่ในรูปตารางแบบชีทวางแผน ใช้พรีเซนต์ได้
@@ -1119,6 +1140,28 @@ function planRows(list){
     const wk = Math.round(num(x.week)), cn = Math.round(num(x.count));
     return {x, n, id:chCode(x.ch) + n, tp:planTopic(x.type), week:wk >= 1 && wk <= 6 ? wk : planWeek(d).w, count:cn >= 1 ? cn : Math.max(plates.length, 1)}; });
   return rows.sort((a,b) => a.week - b.week || a.tp - b.tp || ord(a.x.ch) - ord(b.x.ch) || a.n - b.n);
+}
+/* รถช่องขาย: รถช่องขายบอสของสัปดาห์แผน (พฤ.–พ.) จัดตามรุ่น ไม่ขึ้นกับตัวกรองช่อง/สถานะด้านบน กดคันไหนเปิดรายละเอียดคลิป */
+let carPhotos = {base:"", photos:{}};   /* รูปรถจาก autosoft ตามทะเบียน (plans/car-photos.json) */
+const carPhoto = plate => { const f = carPhotos.photos[String(plate || "").replace(/\s+/g, "")]; return f && /^[0-9a-f]{32}\.(jpe?g|png|webp)$/i.test(f) ? carPhotos.base + f : ""; };
+const CARS_CH = "ช่องขายบอส", DOW_TH = ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."];
+const thuOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 3) % 7);
+function renderCars(){
+  const a = fromIso(S.cw) || thuOf(new Date()); S.cw = iso(a);
+  const b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 6), from = iso(a), to = iso(b);
+  const day = x => x.date || x.shoot || "";
+  const wk = clips.filter(x => x.ch === CARS_CH && day(x) >= from && day(x) <= to).sort((p, q) => day(p) < day(q) ? -1 : day(p) > day(q) ? 1 : (p.createdAt || 0) - (q.createdAt || 0));
+  const by = new Map();
+  for(const x of wk){ const m = String(x.model || "").trim() || "ไม่ระบุรุ่น"; if(!by.has(m)) by.set(m, []); by.get(m).push(x); }
+  const todo = x => ["รอถ่าย", ""].includes(x.status || ""), left = wk.filter(todo).length;
+  const car = x => { const d = fromIso(day(x)), done = !todo(x);
+    return `<button type="button" class="cw-car ${done ? "done" : ""}" data-clip="${esc(x.id)}" title="${esc(stLabel(x.status))}">${carPhoto(x.plate) ? `<img src="${esc(carPhoto(x.plate))}" alt="" loading="lazy">` : `<span class="noimg">ไม่มีรูป</span>`}<span class="cw-t"><span class="st d-${stCls(x.status || "")}"></span><b>${esc(x.plate || "ยังไม่มีทะเบียน")}</b><span class="d">${esc(DOW_TH[d.getDay()] + " " + d.getDate() + (x.type && x.type !== "ขาย" ? " · " + x.type : ""))}</span></span></button>`; };
+  $("carsView").innerHTML = `<div class="cw-bar"><button class="iconbtn" data-cw-step="-7" aria-label="สัปดาห์ก่อน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <h3>รถช่องขายบอส · ${esc(fmt(a))} ถึง ${esc(fmt(b))}</h3>
+      <button class="iconbtn" data-cw-step="7" aria-label="สัปดาห์ถัดไป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></button></div>
+    <p class="note">${wk.length} คลิป · ยังรอถ่าย ${left} · วันในการ์ดคือวันโพสต์ (ไม่มีวันโพสต์ใช้วันถ่าย) · คันที่ถ่ายแล้วจะจางลง · กดที่ทะเบียนเพื่อดูรายละเอียด${thuOf(new Date()).getTime() !== a.getTime() ? ` · <button class="chip" data-cw-today>สัปดาห์นี้</button>` : ""}</p>
+    ${wk.length ? `<div class="cw-list">${[...by].map(([m, xs]) => `<div class="card glass cw-m"><h4>${esc(m)} <span class="n">${xs.length} คลิป</span></h4><div class="cw-cars">${xs.map(car).join("")}</div></div>`).join("")}</div>`
+      : `<div class="empty glass"><h3>ยังไม่มีคลิปช่องขายบอสในสัปดาห์นี้</h3></div>`}`;
 }
 let planDirty = false;
 const planEditing = () => { const a = document.activeElement; return !!(a && a.closest && a.closest("#planView") && a.matches(".pl-ed, .pl-in")); };
@@ -1468,7 +1511,7 @@ function wlClipPatch(c, act, d, posted){
   const st = c.status || "", p = {};
   if(act === "ลง" || posted){ if(st !== "ลงแล้ว") p.status = "ลงแล้ว"; if(!c.date) p.date = d; }
   else if(act === "ถ่าย"){ if(!c.shot) p.shot = true; if(!c.shoot) p.shoot = d; if(st === "" || st === "รอถ่าย") p.status = "รอตัด"; }
-  else if(act === "ตัด"){ if(st === "" || st === "รอถ่าย" || st === "รอตัด") p.status = "รอลง"; }
+  else if(act === "ตัด"){ if(["", "รอถ่าย", "ถ่ายแล้ว", "รอตัด"].includes(st)) p.status = "รอลง"; }
   return p;
 }
 async function wlSyncClip(x){
@@ -2811,6 +2854,8 @@ document.addEventListener("click", e => {
   if(ds.sfToggle !== undefined){ const was = S.sfOpen || !!S.sf.from; S.sfOpen = !was; if(was) S.sf.from = S.sf.to = ""; render(); return; }
   if(ds.sf){ setShotRange(ds.sf); return; }
   if(ds.cview){ S.cview = ds.cview; render(); return; }
+  if(ds.cwStep){ const d = fromIso(S.cw) || thuOf(new Date()); d.setDate(d.getDate() + (+ds.cwStep)); S.cw = iso(d); renderCars(); return; }
+  if(ds.cwToday !== undefined){ S.cw = ""; renderCars(); return; }
   if(ds.wlStep){ const dd = fromIso(S.wd || iso(new Date())); dd.setDate(dd.getDate() + (+ds.wlStep)); S.wd = iso(dd); renderWork(true); return; }
   if(ds.wlToday !== undefined){ S.wd = iso(new Date()); renderWork(true); return; }
   if(ds.wlCopy !== undefined){ wlCopy(); return; }
@@ -2970,6 +3015,7 @@ fetch("data.json").then(r => r.json()).then(d => { if(!leadRaw){ leadRaw = d.lea
     scheduleSync();
   }, () => {});
   db.doc("config/planhelp").onSnapshot(s => { psSetMode(s.exists ? s.data().mode : "off"); render(); }, () => {});
+  db.doc("config/photos").onSnapshot(s => { const d = s.exists ? s.data() : null; carPhotos = d && d.photos && typeof d.photos === "object" ? d : {base:"", photos:{}}; if(S.tab === "clips" && S.cview === "cars") renderCars(); }, () => {});
   db.doc("config/weekly").onSnapshot(s => { const t = s.exists ? s.data().topics : null; weekly = (t && typeof t === "object" && !Array.isArray(t)) ? t : {}; if(S.tab === "clips") render(); }, () => {});
   db.doc("config/goals").onSnapshot(s => {
     const m = s.exists ? s.data().months : null; config.goals = (m && typeof m === "object" && !Array.isArray(m)) ? m : {};

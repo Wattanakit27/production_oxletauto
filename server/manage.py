@@ -16,6 +16,7 @@
 """
 import getpass
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -113,6 +114,10 @@ def pull_plan(since=None):
     print("portal rows %d: added %d, updated %d, already the same %d" % (len(rows), added, changed, same))
 
 
+PHOTO_BASE = "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/"   # car photo thumbnails (public files), keyed by plate
+PHOTO_RE = re.compile(r"^[0-9a-f]{32}\.(jpe?g|png|webp)$", re.I)
+
+
 def import_plans(folder):
     """plans/plan-*.json = planned sale-channel rows; plans/month-*.json = the month plan of every channel (shoot dates);
     plans/weekly.json = the weekly topic guide.
@@ -133,14 +138,21 @@ def import_plans(folder):
     today = datetime.datetime.now(plan_week.BKK).date().isoformat()
     channels = (app.get_doc("config", "main") or {}).get("channels") or []
     done = 0
-    for f in sorted(root.glob("plan-*.json")) + sorted(root.glob("month-*.json")) + [x for x in [root / "weekly.json"] if x.exists()]:
+    for f in sorted(root.glob("plan-*.json")) + sorted(root.glob("month-*.json")) + [x for x in [root / "weekly.json", root / "car-photos.json"] if x.exists()]:
         raw = f.read_bytes()
         sha = hashlib.sha256(raw).hexdigest()
         if seen.get("plans:" + f.name) == sha:
             continue
         try:
             j = json.loads(raw.decode("utf-8-sig"))
-            if f.name == "weekly.json":
+            if f.name == "car-photos.json":
+                photos = j.get("photos") if isinstance(j, dict) else None
+                if not isinstance(photos, dict) or j.get("base") != PHOTO_BASE:
+                    raise ValueError("bad car photos")
+                photos = {str(k)[:12]: str(v) for k, v in photos.items() if PHOTO_RE.match(str(v))}
+                app.set_doc("config", "photos", {"base": PHOTO_BASE, "photos": photos, "at": str(j.get("at") or "")[:10]})
+                print("car-photos.json: %d car photos" % len(photos))
+            elif f.name == "weekly.json":
                 topics = j.get("topics") if isinstance(j, dict) else None
                 if not isinstance(topics, dict) or any(ch not in channels or not isinstance(v, dict) for ch, v in topics.items()):
                     raise ValueError("bad weekly topics")
