@@ -1355,7 +1355,7 @@ function wlImage(mode){
     }).catch(hint);
   }, "image/png");
 }
-/* คัดลอกตารางของ Dashboard เป็นรูป: อ่านตัวเลขจากตารางบนหน้า แล้ววาดลง canvas พื้นขาว (ไม่ใช้ไลบรารีภายนอก) */
+/* คัดลอกตารางของ Dashboard เป็นรูป: อ่านตัวเลขจากตารางบนหน้า แล้ววาดลง canvas ให้หน้าตาเหมือนบนหน้าเว็บ (พื้นม่วงอ่อน การ์ดขาวมุมมน มีคำอธิบายสี) ไม่ใช้ไลบรารีภายนอก */
 function tblImage(btn){
   const h = btn.closest("h2"); let box = h; while(box && !(box.classList && box.classList.contains("tablebox"))) box = box.nextElementSibling;
   const tb = box && box.querySelector("table"); if(!tb || !tb.tHead || !tb.tBodies[0]) return toast("ยังไม่มีตารางให้คัดลอก");
@@ -1366,25 +1366,31 @@ function tblImage(btn){
     return {t:(pc ? pc.textContent : td.textContent).replace(/\s+/g, " ").trim(), tone:g ? ((g.className.match(/g-(ok|warn|bad)/) || [])[1] || "") : "",
       dot:dot ? getComputedStyle(dot).getPropertyValue("--c").trim() : "", bar:bi ? parseFloat(bi.style.width) || 0 : null}; })}));
   const n = head.length, last = n - 1, F = getComputedStyle(document.body).fontFamily || "sans-serif", font = (w, px) => w + " " + px + "px " + F;
-  const TONE = {ok:["#dff5e9","#15804c"], warn:["#fdebd0","#b45f06"], bad:["#fde2e2","#c0392b"]};
-  const cv = document.createElement("canvas"), ctx = cv.getContext("2d"), P = 26, RH = 44, HH = 58, TH = 54, BAR = 96, K = 2;
+  const TONE = {ok:["#d8f0e2","#1e9e57"], warn:["#fbe6cc","#e8890c"], bad:["#fbdcdc","#e0403a"]};
+  const lg = h.nextElementSibling && h.nextElementSibling.classList && h.nextElementSibling.classList.contains("tlegend") ? [...h.nextElementSibling.querySelectorAll("span")].map(x => x.textContent.trim()) : [];
+  const LGC = [TONE.ok[1], TONE.warn[1], TONE.bad[1]];
+  const cv = document.createElement("canvas"), ctx = cv.getContext("2d"), M = 22, CP = 22, P = M + CP, RH = 46, HH = 60, TH = 42 + (lg.length ? 28 : 0), BAR = 96, K = 2;
   const wd = (t, f) => { ctx.font = f; return ctx.measureText(t).width; };
   const cw = head.map((hl, j) => { let w = Math.max(0, ...hl.map(t => wd(t, font(600, 13))));
     for(const r of body){ const c = r.cells[j]; if(!c) continue; w = Math.max(w, wd(c.t, font(r.total || c.tone ? 700 : 400, 15)) + (c.tone ? 22 : 0) + (c.dot ? 22 : 0)); }
     return Math.ceil(w) + (j === last ? BAR + 44 : j === 0 ? 30 : 34); });
-  const W = P * 2 + cw.reduce((a, b) => a + b, 0), H = P + TH + HH + body.length * RH + P;
+  const W = P * 2 + cw.reduce((a, b) => a + b, 0), CH = HH + body.length * RH + 8, H = M + TH + CH + M;
   cv.width = W * K; cv.height = H * K; ctx.scale(K, K);
   const rr = (x, y, w, hh, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + hh, r); ctx.arcTo(x + w, y + hh, x, y + hh, r); ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.textBaseline = "middle";
-  ctx.fillStyle = "#1b1530"; ctx.font = font(700, 20); ctx.textAlign = "left"; ctx.fillText("Oxlet · " + title, P, P + 18);
+  const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#ddd3fa"); bg.addColorStop(.55, "#ebe3fb"); bg.addColorStop(1, "#f5ecfa");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); ctx.textBaseline = "middle";
+  ctx.fillStyle = "#1b1530"; ctx.font = font(700, 21); ctx.textAlign = "left"; ctx.fillText(title, M + 2, M + 16);
+  if(lg.length){ let lx = M + 2; ctx.font = font(400, 13.5);
+    lg.forEach((t, k) => { ctx.fillStyle = LGC[k] || "#888"; rr(lx, M + 37, 13, 13, 4); ctx.fill(); ctx.fillStyle = "#6b6485"; ctx.fillText(t, lx + 19, M + 44); lx += 19 + ctx.measureText(t).width + 16; }); }
+  ctx.save(); ctx.shadowColor = "rgba(90,60,160,.14)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 6; ctx.fillStyle = "rgba(255,255,255,.86)"; rr(M, M + TH, W - M * 2, CH, 24); ctx.fill(); ctx.restore();
   const xs = []; cw.reduce((x, w, j) => (xs[j] = x, x + w), P);
-  let y = P + TH;
+  let y = M + TH;
   ctx.fillStyle = "#6b6485"; ctx.font = font(600, 13);
   head.forEach((hl, j) => { ctx.textAlign = j ? "right" : "left"; const x = j ? xs[j] + cw[j] : xs[j];
     hl.forEach((t, k) => ctx.fillText(t, x, y + HH - 14 - (hl.length - 1 - k) * 17)); });
   y += HH;
   for(const r of body){
-    ctx.strokeStyle = "#e7e3f1"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(P, y + .5); ctx.lineTo(W - P, y + .5); ctx.stroke();
+    ctx.strokeStyle = "#e3def0"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(M + 8, y + .5); ctx.lineTo(W - M - 8, y + .5); ctx.stroke();
     r.cells.forEach((c, j) => { if(j >= n) return; const mid = y + RH / 2; let xr = xs[j] + cw[j];
       ctx.font = font(r.total || c.tone ? 700 : 400, 15);
       if(j === 0){ let x = xs[0]; if(c.dot){ ctx.fillStyle = c.dot || "#888"; rr(x, mid - 6, 12, 12, 3); ctx.fill(); x += 22; }
