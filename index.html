@@ -471,6 +471,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .plan .pl-id:hover{color:var(--accent)}
 .plan tr.pl-row:hover td{background:color-mix(in srgb,var(--accent) 4%,transparent)}
 .plan tr.pl-week td{font-family:var(--display);font-weight:600;font-size:13px;background:color-mix(in srgb,var(--accent) 12%,transparent);border-right:0}
+.plan tr.pl-topic td{font-weight:600;font-size:12.5px;color:var(--muted);background:color-mix(in srgb,var(--accent) 5%,transparent);border-right:0;padding-top:6px;padding-bottom:6px}
 .pl-wk{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;background:color-mix(in srgb,var(--warn) 28%,transparent)}
 .pl-ch{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11.5px;font-weight:600;background:color-mix(in srgb,var(--c) 24%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
 .pl-ck{display:inline-grid;place-items:center;width:16px;height:16px;margin-right:6px;border:1.5px solid var(--muted);border-radius:4px;font-size:11px;line-height:1;vertical-align:middle}
@@ -490,6 +491,8 @@ body.present .plan table{font-size:14px}
   .plan td.num,.plan input.pl-num{text-align:left}
   .plan tr.pl-week{padding:8px 14px;background:color-mix(in srgb,var(--accent) 12%,var(--glass-strong))}
   .plan tr.pl-week td{background:none;border:0;padding:0;border-radius:0}
+  .plan tr.pl-topic{padding:6px 14px;background:color-mix(in srgb,var(--accent) 5%,var(--glass-strong))}
+  .plan tr.pl-topic td{background:none;border:0;padding:0;border-radius:0}
   .plan select.pl-wks{width:auto;min-width:96px}
 }
 /* daily work log */
@@ -1104,6 +1107,9 @@ const planWeek = d => { const t = new Date(d.getFullYear(), d.getMonth(), d.getD
 const inPlanMonth = sx => { const d = fromIso(sx); if(!d) return false; const w = planWeek(d); return w.y === S.y && w.m === S.m; };
 /* ช่วงวันที่ของแผนเดือนที่ดูอยู่: พฤหัสแรกของเดือน ถึงวันพุธก่อนพฤหัสแรกของเดือนถัดไป */
 function planSpan(){ const ft = (y, m) => new Date(y, m, 1 + (4 - new Date(y, m, 1).getDay() + 7) % 7); const a = ft(S.y, S.m), b = ft(S.y, S.m + 1); b.setDate(b.getDate() - 1); return {from:iso(a), to:iso(b)}; }
+/* ตารางแผนแยกตามหัวข้อคลิปในแต่ละสัปดาห์ เรียง มุมมอง / ไฟแนนซ์ / ขาย / รับซื้อ แล้วตามด้วยหัวข้ออื่น */
+const PLAN_TOPICS = ["มุมมอง", "ไฟแนนซ์", "ขาย", "รับซื้อ", "หัวข้ออื่น"];
+const planTopic = t => { t = String(t || "").trim(); return /^มุมมอง/.test(t) ? 0 : /^(ไฟแนนซ์|finance)/i.test(t) ? 1 : t === "ขาย" ? 2 : /^รับซื้อ/.test(t) ? 3 : 4; };
 function planRows(list){
   const chs = channels(), ord = ch => { const i = chs.indexOf(ch); return i < 0 ? 99 : i; };
   const mon = list.filter(x => inPlanMonth(dateOf(x))).sort((a,b) => dateOf(a) < dateOf(b) ? -1 : dateOf(a) > dateOf(b) ? 1 : (a.createdAt || 0) - (b.createdAt || 0));
@@ -1111,8 +1117,8 @@ function planRows(list){
   const rows = mon.map(x => { const n = (seq.get(x.ch) || 0) + 1; seq.set(x.ch, n);
     const d = fromIso(dateOf(x)), plates = String(x.plate || "").split(/[,/]/).map(t => t.trim()).filter(Boolean);
     const wk = Math.round(num(x.week)), cn = Math.round(num(x.count));
-    return {x, n, id:chCode(x.ch) + n, week:wk >= 1 && wk <= 6 ? wk : planWeek(d).w, count:cn >= 1 ? cn : Math.max(plates.length, 1)}; });
-  return rows.sort((a,b) => a.week - b.week || ord(a.x.ch) - ord(b.x.ch) || a.n - b.n);
+    return {x, n, id:chCode(x.ch) + n, tp:planTopic(x.type), week:wk >= 1 && wk <= 6 ? wk : planWeek(d).w, count:cn >= 1 ? cn : Math.max(plates.length, 1)}; });
+  return rows.sort((a,b) => a.week - b.week || a.tp - b.tp || ord(a.x.ch) - ord(b.x.ch) || a.n - b.n);
 }
 let planDirty = false;
 const planEditing = () => { const a = document.activeElement; return !!(a && a.closest && a.closest("#planView") && a.matches(".pl-ed, .pl-in")); };
@@ -1146,10 +1152,12 @@ function renderPlan(list){
   const pk = (x, f) => ed ? `<select class="pl-in pl-pk" data-f="${f}" aria-label="${PKL[f]}">${opt("", x[f] || "", "–")}${uniq(sugList(f).concat(x[f] ? [x[f]] : [])).filter(Boolean).map(v => opt(v, x[f] || "")).join("")}<option value="__new">+ พิมพ์เอง…</option></select>`
     : `<div class="pl-ro">${esc(x[f] || "")}</div>`;
   const dt = (x, f) => ed ? `<span class="dp pl-dp"><input type="hidden" class="pl-in" data-f="${f}" value="${esc(x[f] || "")}"><button type="button" class="dp-btn pl-dbtn" data-dp aria-label="${f === "shoot" ? "วันที่ถ่าย" : "วันที่โพสต์"}">${x[f] ? `<span>${fmt(x[f])}</span>` : `<span class="ph">เลือกวัน</span>`}</button></span>` : `<span class="nw">${x[f] ? fmt(x[f]) : "-"}</span>`;
-  let html = "", wk = 0;
+  let html = "", wk = 0, tp = -1;
   for(const r of rows){ const x = r.x;
-    if(r.week !== wk){ wk = r.week; const wr = rows.filter(q => q.week === wk);
+    if(r.week !== wk){ wk = r.week; tp = -1; const wr = rows.filter(q => q.week === wk);
       html += `<tr class="pl-week"><td colspan="13">Week ${wk} · ${wr.length} รายการ ${wr.reduce((a,q) => a + q.count, 0)} คลิป</td></tr>`; }
+    if(r.tp !== tp){ tp = r.tp; const tr = rows.filter(q => q.week === wk && q.tp === tp);
+      html += `<tr class="pl-topic"><td colspan="13">${PLAN_TOPICS[tp]} · ${tr.length} รายการ ${tr.reduce((a,q) => a + q.count, 0)} คลิป</td></tr>`; }
     html += `<tr class="pl-row" data-id="${esc(x.id)}"><td>${ed ? `<select class="pl-in pl-wks" data-f="week" aria-label="Week">${uniq([1,2,3,4,5].concat([r.week])).sort((a,b) => a - b).map(w => `<option value="${w}" ${w === r.week ? "selected" : ""}>Week ${w}</option>`).join("")}</select>` : `<span class="pl-wk">Week ${r.week}</span>`}</td>
       <td>${ed ? `<select class="pl-in pl-chs" data-f="ch" style="--c:${chColor(x.ch)}" aria-label="ช่องที่ลง">${uniq(channels().concat(x.ch ? [x.ch] : [])).map(c => opt(c, x.ch)).join("")}</select>` : `<span class="pl-ch" style="--c:${chColor(x.ch)}">${esc(x.ch || "-")}</span>`}</td>
       <td>${pk(x, "type")}</td><td>${pk(x, "model")}</td><td class="num">${ed ? `<input class="pl-in pl-num" type="number" min="1" step="1" inputmode="numeric" data-f="count" value="${r.count}" aria-label="จำนวนคลิป">` : r.count}</td>

@@ -199,6 +199,24 @@ if _d2[:7] == _m:
         except ValueError:
             pass
     ck("month plan: bad files are refused", True)
+    # one clip per car: a sale row with three plates is split, the first car keeps the row's id
+    import plan_month as _pm
+    _b = {"id": _mid(_d1, 9), "date": _d1, "ch": _pm.CH_SALE, "type": "ขาย", "model": "Jazz", "plate": "1กก1, 2ขข2, 3คค3", "note": "เลือก: 1กก1 a · 2ขข2 b · 3คค3 c", "host": "แซน", "count": 3}
+    _sp = _pm.split_cars([_b])
+    ck("split cars: three rows, one plate each, first keeps the id, own note part", [x["id"] for x in _sp] == [_mid(_d1, 9), _mid(_d1, 309), _mid(_d1, 609)]
+       and [x["plate"] for x in _sp] == ["1กก1", "2ขข2", "3คค3"] and _sp[1]["note"] == "เลือก: 2ขข2 b" and _sp[1]["of"] == _b["id"] and all(x["count"] is None for x in _sp))
+    ck("split cars: joining gives the slot row back", _pm.join_cars(_sp) == [_b] and _pm.split_cars(_sp) == _sp)
+    _SP = {"month": _m, "rows": [dict(x, ch="A") for x in _sp]}
+    app.delete_doc("clips", _mid(_d1, 0)); _run(dict(MP, rows=[dict(_b, ch="A")]))
+    r = _run(_SP)
+    ck("split cars: the untouched 3-plate row becomes the first car and two clips are added", r[:2] == (2, 1) and app.get_doc("clips", _mid(_d1, 9))["plate"] == "1กก1"
+       and "count" not in app.get_doc("clips", _mid(_d1, 9)) and app.get_doc("clips", _mid(_d1, 609))["plate"] == "3คค3" and _run(_SP)[:2] == (0, 0))
+    for _i in (9, 309, 609):
+        app.delete_doc("clips", _mid(_d1, _i))
+    _run(dict(MP, rows=[dict(_b, ch="A")])); app.set_doc("clips", _mid(_d1, 9), {"hook": "ทีมใส่แล้ว"}, True)
+    r = _run(_SP)
+    ck("split cars: a 3-plate row the team works on stays whole, no clips added beside it", r[0] == 0 and app.get_doc("clips", _mid(_d1, 9))["plate"] == "1กก1, 2ขข2, 3คค3" and app.get_doc("clips", _mid(_d1, 309)) is None)
+    app.delete_doc("clips", _mid(_d1, 9))
     for _i in (_mid(_d1, 0), _mid(_d1, 1)):
         app.delete_doc("clips", _i)
     app.delete_doc("lives", "ml" + _d1[5:7] + _d1[8:10])

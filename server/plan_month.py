@@ -379,6 +379,49 @@ def payload(p, holidays=(), prev=None, cutoff=""):
     return {"month": p["month"], "source": p["title"][:120], "holidays": sorted(str(h) for h in holidays), "rows": rows, "lives": lives}
 
 
+SPLIT_STEP = 300   # the 2nd and 3rd car of a sale row get the row's own number + 300 and + 600 (ids stay m{MMDD}-{1..3 digits})
+
+
+def split_cars(rows):
+    """One clip per car: a sale row that holds several plates becomes one row per plate. The first plate keeps the row's id
+    (so the row already on the calendar turns into the first car); the others get new ids and name the row they came from in "of"."""
+    out = []
+    for r in rows:
+        ps = [x.strip() for x in (r.get("plate") or "").split(",") if x.strip()]
+        n = int(r["id"].split("-")[1])
+        if r["ch"] != CH_SALE or r["type"] != "ขาย" or not 2 <= len(ps) <= 3 or r.get("of") or n >= SPLIT_STEP:
+            out.append(r); continue
+        head, sep, body = r["note"].partition(": ")
+        parts = body.split(" · ")
+        own = sep and len(parts) == len(ps) and all(x.startswith(p) for x, p in zip(parts, ps))   # the note has one part per car
+        for j, pl in enumerate(ps):
+            x = dict(r, plate=pl, count=None, note=head + sep + parts[j] if own else r["note"])
+            if j:
+                x["id"], x["of"] = "%s-%d" % (r["id"].split("-")[0], n + SPLIT_STEP * j), r["id"]
+            out.append(x)
+    return out
+
+
+def join_cars(rows):
+    """The opposite of split_cars: the rows of one sale slot become one row again (the weekly update plans by slot)."""
+    kids = collections.defaultdict(list)
+    for r in rows:
+        if r.get("of"):
+            kids[r["of"]].append(r)
+    out = []
+    for r in rows:
+        if r.get("of"):
+            continue
+        ks = kids.get(r["id"])
+        if ks:
+            allr = [r] + ks
+            heads = {x["note"].partition(": ")[0] for x in allr}
+            note = (heads.pop() + ": " + " · ".join(x["note"].partition(": ")[2] for x in allr)) if len(heads) == 1 and all(": " in x["note"] for x in allr) else r["note"]
+            r = dict(r, plate=", ".join(x["plate"] for x in allr), count=len(allr), note=note[:600])
+        out.append(r)
+    return out
+
+
 def update(stock_file, opts):
     """The weekly update. Returns nothing; prints what changed."""
     import subprocess
@@ -396,6 +439,7 @@ def update(stock_file, opts):
     if not f.exists():
         print("ยังไม่มีแผนเดือน %s (%s) จึงไม่มีอะไรให้อัปเดต ต้องวางแผนเดือนใหม่ตามคู่มือก่อน" % (ym, f)); return
     prev = json.loads(f.read_text(encoding="utf-8-sig"))
+    prev["rows"] = join_cars(prev["rows"])                    # the file has one row per car; the plan is made per slot
     hol = {datetime.date.fromisoformat(x) for x in prev.get("holidays", [])}
     title, cars = monitor_sheet.load(stock_file)
     if len(cars) < 100:
@@ -422,6 +466,7 @@ def update(stock_file, opts):
     print("ตรวจตามคู่มือ:", " · ".join(bad) if bad else "ผ่านทุกข้อ")
     if clash:
         print("มีข้อที่ต้องให้คนตรวจ ไม่อัปเดตแผน"); return
+    pay = dict(pay, rows=split_cars(pay["rows"]))
     text = json.dumps(pay, ensure_ascii=False, indent=1) + "\n"
     if "write" in opts:
         month, rows, lives = plan_rows.clean_month(pay, (app.get_doc("config", "main") or {}).get("channels") or [])
@@ -456,7 +501,7 @@ def main(argv):
     out.mkdir(parents=True, exist_ok=True)
     (out / ("month-%s.json" % p["month"])).write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf8")
     (out / ("แผนคอนเท้น-%s-ร่าง.md" % p["month"])).write_text(markdown(p), encoding="utf8")
-    (out / ("month-%s.plan.json" % p["month"])).write_text(json.dumps(payload(p, hol), ensure_ascii=False, indent=1) + "\n", encoding="utf8", newline="\n")
+    (out / ("month-%s.plan.json" % p["month"])).write_text(json.dumps((lambda y: dict(y, rows=split_cars(y["rows"])))(payload(p, hol)), ensure_ascii=False, indent=1) + "\n", encoding="utf8", newline="\n")
     print(p["title"])
     print("weeks", [(w, ds[0][8:] + "-" + ds[-1][8:], f) for w, ds, f in p["weeks"]])
     c = collections.Counter()

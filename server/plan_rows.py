@@ -127,6 +127,10 @@ def clean_month(payload, channels):
             raise ValueError("a row needs a topic")
         c = r.get("count")
         row["count"] = c if isinstance(c, int) and 1 <= c <= 9 else None
+        of = r.get("of")                                    # a car split out of a sale row names the row it came from
+        if of is not None and (not isinstance(of, str) or not MONTH_ID_RE.match(of) or of == rid):
+            raise ValueError("bad row link")
+        row["of"] = of or ""
         rows.append(row)
     lives = []
     for l in payload.get("lives") or []:
@@ -147,6 +151,13 @@ def apply_month(month, rows, lives, have, have_lives, set_doc, delete_doc, today
     for r in rows:
         auto = {"plate": r["plate"], "story": "", "model": r["model"], "type": r["type"], "note": r["note"]}
         cur = have.get(r["id"])
+        if cur is None and r.get("of"):
+            # a car split out of a sale row: when the team already works on that row with all its plates in it
+            # (or its day has passed), the row stays as it is and no extra clip is added beside it
+            b = have.get(r["of"])
+            if b is not None and "," in (b.get("plate") or "") and not (_mine(b) and (b.get("shoot") or b.get("date") or "") >= today):
+                kept += 1
+                continue
         mine = cur is not None and _mine(cur) and (cur.get("shoot") or cur.get("date") or "") >= today
         same = cur is not None and (cur.get("ch"), cur.get("date") or "", cur.get("shoot") or "", cur.get("plate") or "", cur.get("model") or "", cur.get("type")) == (
             r["ch"], r["date"], r["shoot"], r["plate"], r["model"], r["type"])
