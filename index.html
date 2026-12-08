@@ -402,8 +402,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 #calView:not([data-cview="cars"]) #carsView{display:none}
 #carsView .cw-bar{display:flex;align-items:center;gap:8px;margin:4px 0 12px}
 #carsView .cw-bar h3{margin:0;font-size:17px;flex:1;text-align:center}
-#carsView .cw-list{display:grid;gap:10px}
-#carsView .cw-m{padding:12px 14px}
+#carsView .cw-list{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px}  /* กลุ่มรุ่นเรียงต่อกันตามความกว้างจอ ไม่เหลือที่ว่างด้านขวา */
+#carsView .cw-m{padding:12px 14px;flex:0 1 auto;width:auto;max-width:100%;box-sizing:border-box}
 #carsView .cw-m h4{margin:0 0 8px;font-size:17px;display:flex;align-items:baseline;gap:8px}
 #carsView .cw-m h4 .n{font-size:13px;font-weight:400;opacity:.65}
 #carsView .cw-cars{display:flex;flex-wrap:wrap;gap:6px}
@@ -411,6 +411,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 #carsView .cw-car img,#carsView .cw-car .noimg{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block;background:var(--none-bg)}
 #carsView .cw-car .noimg{display:grid;place-items:center;font-size:12px;opacity:.6}
 #carsView .cw-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 4px 2px}
+@media (max-width:600px){#carsView .cw-m{flex:1 1 100%} #carsView .cw-car{width:calc(50% - 3px)}}
 #carsView .cw-car b{font-size:15px}
 #carsView .cw-car .d{opacity:.7;font-size:13px}
 #carsView .cw-car.done{opacity:.5}
