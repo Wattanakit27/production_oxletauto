@@ -6,7 +6,10 @@ Python port of db-bridge/pull-lead.js + lead-pull/build.js. Same rule as before:
   - lead_type containing RJ is not counted
   - a lead copied into several tabs (same code + phone + date) is counted once
   - channel matched after removing spaces and lowercasing (channel-map.json)
-  - the Inbox columns and the licence-plate channel are not in the database: kept as already stored
+  - the Inbox columns are not in the database: kept as already stored
+  - licence-plate leads (SP numbers) come from the sheet tab "ป้ายทะเบียน", which SaleForce fills from the plate group and
+    copies into the same table (tab = that name, since 2026-12-09); only the ones whose channel is the TikTok plate channel
+    are counted (column 11), the tab's other channels (FB page, LINE@ ...) are not TikTok leads
 The connection settings are read from the .env file (PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD); this
 module never prints them.
 """
@@ -33,6 +36,7 @@ LD = [2, 5, 8, 11, 14, 17, 20, 32]
 LV = [22, 23, 24, 25, 26]
 SUM = IN + LD + LV + [27, 28, 30]
 DATE_RE = re.compile(r"^\d\d/\d\d/\d{4}$")
+PLATE_TAB = "ป้ายทะเบียน"
 
 
 def num(v):
@@ -61,7 +65,7 @@ def read_env():
 
 
 def query_counts(ym):
-    """Returns (rows [(date_text, channel_key, n)], total_rows, minutes_since_last_sync)."""
+    """Returns (rows [(date_text, channel_key, from_plate_tab, n)], total_rows, minutes_since_last_sync)."""
     import pg8000.native
     env = read_env()
     if not env.get("PGPASSWORD"):
@@ -77,13 +81,13 @@ def query_counts(ym):
         con.run("SET statement_timeout = 30000")
         first = ym + "-01"
         rows = con.run(
-            "with r as (select tab_month, received_date, channel, lead_type, "
+            "with r as (select tab, tab_month, received_date, channel, lead_type, "
             "first_value(tab_month) over (partition by code, phone, received_date "
             "order by (tab_month = cast(:d as date)) desc, tab_month desc) pref "
             "from dash_lead_sheet_row where received_date >= cast(:d as date) "
             "and received_date < (cast(:d as date) + interval '1 month')) "
-            "select cast(received_date as text) d, lower(replace(channel,' ','')) k, cast(count(*) as int) n "
-            "from r where tab_month = pref and lead_type not like '%RJ%' group by 1, 2", d=first)
+            "select cast(received_date as text) d, lower(replace(channel,' ','')) k, (tab = :p) p, cast(count(*) as int) n "
+            "from r where tab_month = pref and lead_type not like '%RJ%' group by 1, 2, 3", d=first, p=PLATE_TAB)
         meta = con.run(
             "select cast(count(*) as int) n, max(synced_at) s from dash_lead_sheet_row "
             "where received_date >= cast(:d as date) and received_date < (cast(:d as date) + interval '1 month')", d=first)
@@ -96,6 +100,22 @@ def query_counts(ym):
             synced = synced.replace(tzinfo=datetime.timezone.utc)
         age = round((datetime.datetime.now(datetime.timezone.utc) - synced).total_seconds() / 60)
     return rows, total, age
+
+
+def count_rows(rows, cmap):
+    """Database rows -> ({day: {channel: n}}, rows of channels not in the map).
+    A row of the licence-plate tab counts only for the plate channel (its other channels are not TikTok leads)."""
+    counts, unmatched = {}, 0
+    for d, k, p, n in rows:
+        b = cmap.get(k)
+        if p and b != "plate":
+            continue
+        if not b:
+            unmatched += n
+            continue
+        o = counts.setdefault(int(str(d)[8:10]), {})
+        o[b] = o.get(b, 0) + n
+    return counts, unmatched
 
 
 def build_rows(counts, prev, today):
@@ -118,7 +138,6 @@ def build_rows(counts, prev, today):
             r[i] = keep(i)
         for b, c in COL.items():
             r[c] = str(counts.get(d, {}).get(b, 0))
-        r[11] = keep(11) or "0"                            # plate channel: kept as stored
         for j, ic in enumerate(IN):
             r[ic + 2] = ("%d%%" % jsround(num(r[LD[j]]) / num(r[ic]) * 100)) if r[ic] != "" and num(r[ic]) > 0 else ""
         has_in = any(r[i] != "" for i in IN)
@@ -182,14 +201,7 @@ def pull(get_doc, set_doc, today=None):
     rows, total_rows, age = query_counts(ym)
     if total_rows > 0 and age is not None and age > 180:
         return "ERROR the database copy of the lead sheet is %d minutes old (its own sync looks stopped)" % age
-    counts, unmatched = {}, 0
-    for d, k, n in rows:
-        b = cmap.get(k)
-        if not b:
-            unmatched += n
-            continue
-        o = counts.setdefault(int(str(d)[8:10]), {})
-        o[b] = o.get(b, 0) + n
+    counts, unmatched = count_rows(rows, cmap)
     rep, tot = build_rows(counts, prev, today)
     bad = check(rep, today)
     if bad:

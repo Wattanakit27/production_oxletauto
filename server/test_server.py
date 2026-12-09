@@ -256,6 +256,17 @@ ck("lead table: 8th channel sits after the old columns and is in the totals",
    len(rep8[0]) == 34 and rep8[0][32] == "2" and rep8[0][2] == "3" and rep8[0][28] == "5" and rep8[0][30] == "9"
    and rep8[31][32] == "2" and lead.check(rep8, datetime.date(2026, 11, 1)) == "")
 
+# licence-plate leads: counted from the database like the other channels (no longer the hand-typed number)
+prev11 = {"set": [[""]] * 7, "rep": [["01/12/2026"] + ["9" if i == 11 else "" for i in range(1, 31)]]}
+cmap = {"tiktokช่องบอสเจมส์ทะเบียนเทพ": "plate", "tiktokguru": "guru"}
+cnt, um = lead.count_rows([("2026-12-01", "tiktokช่องบอสเจมส์ทะเบียนเทพ", True, 2), ("2026-12-01", "tiktokช่องบอสเจมส์ทะเบียนเทพ", False, 1),
+                           ("2026-12-01", "เพจบอสเจมส์ทะเบียนเทพ", True, 5), ("2026-12-01", "tiktokguru", True, 4),
+                           ("2026-12-01", "tiktokguru", False, 3), ("2026-12-02", "อื่นๆ", False, 6)], cmap)
+ck("lead rows: plate tab counts only for the plate channel, other tabs as before", cnt == {1: {"plate": 3, "guru": 3}} and um == 6)
+repP, totP = lead.build_rows(cnt, prev11, datetime.date(2026, 12, 2))
+ck("lead table: plate column is the database count, not the stored 9", repP[0][11] == "3" and repP[0][28] == "6"
+   and lead.check(repP, datetime.date(2026, 12, 2)) == "")
+
 ok = all(results)
 print("\n%d checks, %s" % (len(results), "all passed" if ok else "%d FAILED" % results.count(False)))
 raise SystemExit(0 if ok else 1)
