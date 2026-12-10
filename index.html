@@ -455,6 +455,10 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .plan tbody tr:last-child td{border-bottom:0}
 .plan tbody tr:last-child td:first-child{border-bottom-left-radius:calc(var(--r) - 1px)}.plan tbody tr:last-child td:last-child{border-bottom-right-radius:calc(var(--r) - 1px)}
 .plan td.num{text-align:right}.plan .nw{white-space:nowrap}
+.plan .pl-pics{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.plan .pl-pics a{flex:1 1 100%;max-width:140px;display:block}
+.plan .pl-pics.many a{flex:1 1 calc(50% - 2px)}
+.plan .pl-pics img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;display:block;background:var(--line,rgba(0,0,0,.06))}
 .plan .pl-ed,.plan .pl-ro{line-height:1.5;white-space:pre-wrap;min-height:1.5em}
 .plan .pl-ed{border-radius:6px;padding:1px 3px;margin:-1px -3px;outline:none;cursor:text}
 .plan .pl-ed:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
@@ -1144,6 +1148,9 @@ function planRows(list){
 }
 /* รถช่องขาย: รถช่องขายบอสของสัปดาห์แผน (พฤ.–พ.) จัดตามรุ่น ไม่ขึ้นกับตัวกรองช่อง/สถานะด้านบน กดคันไหนเปิดรายละเอียดคลิป */
 let carPhotos = {base:"", photos:{}};   /* รูปรถจาก autosoft ตามทะเบียน (plans/car-photos.json) */
+/* รูปรถในตาราง: หาทะเบียนในข้อความช่องทะเบียน (ใส่หลายคันหรือมีข้อความต่อท้ายก็ได้) */
+const platePics = s => { const ps = uniq(String(s || "").replace(/\s+(?=\d)/g, "").match(/\d?[ก-ฮ]{1,3}\d{1,4}/g) || []).map(p => [p, carPhoto(p)]).filter(a => a[1]);
+  return ps.length ? `<div class="pl-pics${ps.length > 1 ? " many" : ""}">${ps.map(([p, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(p)}"><img src="${esc(u)}" alt="รูปรถ ${esc(p)}" loading="lazy" referrerpolicy="no-referrer"></a>`).join("")}</div>` : ""; };
 const carPhoto = plate => { const f = carPhotos.photos[String(plate || "").replace(/\s+/g, "")]; return f && /^[0-9a-f]{32}\.(jpe?g|png|webp)$/i.test(f) ? carPhotos.base + f : ""; };
 const CARS_CH = "ช่องขายบอส", DOW_TH = ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."];
 const thuOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 3) % 7);
@@ -1205,7 +1212,7 @@ function renderPlan(list){
     html += `<tr class="pl-row" data-id="${esc(x.id)}"><td>${ed ? `<select class="pl-in pl-wks" data-f="week" aria-label="Week">${uniq([1,2,3,4,5].concat([r.week])).sort((a,b) => a - b).map(w => `<option value="${w}" ${w === r.week ? "selected" : ""}>Week ${w}</option>`).join("")}</select>` : `<span class="pl-wk">Week ${r.week}</span>`}</td>
       <td>${ed ? `<select class="pl-in pl-chs" data-f="ch" style="--c:${chColor(x.ch)}" aria-label="ช่องที่ลง">${uniq(channels().concat(x.ch ? [x.ch] : [])).map(c => opt(c, x.ch)).join("")}</select>` : `<span class="pl-ch" style="--c:${chColor(x.ch)}">${esc(x.ch || "-")}</span>`}</td>
       <td>${pk(x, "type")}</td><td>${pk(x, "model")}</td><td class="num">${ed ? `<input class="pl-in pl-num" type="number" min="1" step="1" inputmode="numeric" data-f="count" value="${r.count}" aria-label="จำนวนคลิป">` : r.count}</td>
-      <td>${txt(x, "plate")}</td><td>${txt(x, "hook", 1)}</td><td>${txt(x, "story", 1)}</td><td>${txt(x, "cta", 1)}</td><td>${pk(x, "host")}</td>
+      <td>${platePics(x.plate)}${txt(x, "plate")}</td><td>${txt(x, "hook", 1)}</td><td>${txt(x, "story", 1)}</td><td>${txt(x, "cta", 1)}</td><td>${pk(x, "host")}</td>
       <td>${dt(x, "shoot")}</td><td>${dt(x, "date")}</td>
       <td>${ed ? `<label class="pl-shot"><input class="pl-in" type="checkbox" data-f="shot" ${x.shot ? "checked" : ""}> ถ่ายแล้ว</label>
           <select class="pl-in pl-st badge s-${stCls(x.status||"")}" data-f="status" aria-label="สถานะ">${STATUSES.concat([""]).map(v => opt(v, x.status || "", stLabel(v))).join("")}</select>`
@@ -3019,7 +3026,7 @@ fetch("data.json").then(r => r.json()).then(d => { if(!leadRaw){ leadRaw = d.lea
     scheduleSync();
   }, () => {});
   db.doc("config/planhelp").onSnapshot(s => { psSetMode(s.exists ? s.data().mode : "off"); render(); }, () => {});
-  db.doc("config/photos").onSnapshot(s => { const d = s.exists ? s.data() : null; carPhotos = d && d.photos && typeof d.photos === "object" ? d : {base:"", photos:{}}; if(S.tab === "clips" && S.cview === "cars") renderCars(); }, () => {});
+  db.doc("config/photos").onSnapshot(s => { const d = s.exists ? s.data() : null; carPhotos = d && d.photos && typeof d.photos === "object" ? d : {base:"", photos:{}}; if(S.tab === "clips" && S.cview === "cars") renderCars(); else if(S.tab === "clips" && $("planView").innerHTML && !$("planView").contains(document.activeElement)) render(); }, () => {});
   db.doc("config/weekly").onSnapshot(s => { const t = s.exists ? s.data().topics : null; weekly = (t && typeof t === "object" && !Array.isArray(t)) ? t : {}; if(S.tab === "clips") render(); }, () => {});
   db.doc("config/goals").onSnapshot(s => {
     const m = s.exists ? s.data().months : null; config.goals = (m && typeof m === "object" && !Array.isArray(m)) ? m : {};
