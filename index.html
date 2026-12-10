@@ -459,6 +459,9 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .plan .pl-pics a{flex:1 1 100%;max-width:140px;display:block}
 .plan .pl-pics.many a{flex:1 1 calc(50% - 2px)}
 .plan .pl-pics img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;display:block;background:var(--line,rgba(0,0,0,.06))}
+#photoBox{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;cursor:zoom-out}
+#photoBox img{max-width:min(92vw,900px);max-height:80vh;width:auto;height:auto;min-width:min(80vw,520px);object-fit:contain;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.5);background:#111}
+#photoBox .pb-t{color:#fff;font-weight:600;font-size:15px}
 .plan .pl-ed,.plan .pl-ro{line-height:1.5;white-space:pre-wrap;min-height:1.5em}
 .plan .pl-ed{border-radius:6px;padding:1px 3px;margin:-1px -3px;outline:none;cursor:text}
 .plan .pl-ed:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
@@ -1151,6 +1154,13 @@ let carPhotos = {base:"", photos:{}};   /* รูปรถจาก autosoft ต
 /* รูปรถในตาราง: หาทะเบียนในข้อความช่องทะเบียน (ใส่หลายคันหรือมีข้อความต่อท้ายก็ได้) */
 const platePics = s => { const ps = uniq(String(s || "").replace(/\s+(?=\d)/g, "").match(/\d?[ก-ฮ]{1,3}\d{1,4}/g) || []).map(p => [p, carPhoto(p)]).filter(a => a[1]);
   return ps.length ? `<div class="pl-pics${ps.length > 1 ? " many" : ""}">${ps.map(([p, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(p)}"><img src="${esc(u)}" alt="รูปรถ ${esc(p)}" loading="lazy" referrerpolicy="no-referrer"></a>`).join("")}</div>` : ""; };
+/* กดรูปรถในตาราง: เปิดรูปใหญ่ในหน้านี้ ไม่ไปเว็บอื่น กดที่ไหนก็ได้หรือ Esc เพื่อปิด */
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest(".pl-pics a"); if(!a) return; e.preventDefault();
+  const box = document.createElement("div"); box.id = "photoBox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "รูปรถ");
+  const img = document.createElement("img"); img.src = a.getAttribute("href"); img.alt = a.title || "รูปรถ"; img.referrerPolicy = "no-referrer";
+  const t = document.createElement("div"); t.className = "pb-t"; t.textContent = a.title || "";
+  box.append(img, t); const close = () => { box.remove(); document.removeEventListener("keydown", esc); }, esc = ev => { if(ev.key === "Escape") close(); };
+  box.addEventListener("click", close); document.addEventListener("keydown", esc); document.body.appendChild(box); });
 const carPhoto = plate => { const f = carPhotos.photos[String(plate || "").replace(/\s+/g, "")]; return f && /^[0-9a-f]{32}\.(jpe?g|png|webp)$/i.test(f) ? carPhotos.base + f : ""; };
 const CARS_CH = "ช่องขายบอส", DOW_TH = ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."];
 const thuOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 3) % 7);
