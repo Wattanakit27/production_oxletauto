@@ -1152,7 +1152,11 @@ function planRows(list){
 /* รถช่องขาย: รถช่องขายบอสของสัปดาห์แผน (พฤ.–พ.) จัดตามรุ่น ไม่ขึ้นกับตัวกรองช่อง/สถานะด้านบน กดคันไหนเปิดรายละเอียดคลิป */
 let carPhotos = {base:"", photos:{}};   /* รูปรถจาก autosoft ตามทะเบียน (plans/car-photos.json) */
 /* รูปรถในตาราง: หาทะเบียนในข้อความช่องทะเบียน (ใส่หลายคันหรือมีข้อความต่อท้ายก็ได้) */
-const platePics = s => { const ps = uniq(String(s || "").replace(/\s+(?=\d)/g, "").match(/\d?[ก-ฮ]{1,3}\d{1,4}/g) || []).map(p => [p, carPhoto(p)]).filter(a => a[1]);
+/* ใส่แค่ตัวเลข เช่น "8090": ใช้รูปของรถที่เลขท้ายตรงกันคันเดียว (ถ้าตรงหลายคันไม่แสดง เพราะไม่รู้ว่าคันไหน) */
+const plateByNum = n => { const ks = Object.keys(carPhotos.photos).filter(k => k.replace(/^\d?[ก-ฮ]{1,3}/, "") === n); return ks.length === 1 ? ks[0] : ""; };
+const platePics = s => { const t = String(s || "").replace(/\s+(?=\d)/g, ""), full = t.match(/\d?[ก-ฮ]{1,3}\d{1,4}/g) || [];
+  const nums = (t.replace(/\d?[ก-ฮ]{1,3}\d{1,4}/g, " ").match(/(?<![\d.,])\d{2,4}(?![\d.,])/g) || []).map(plateByNum).filter(Boolean);
+  const ps = uniq(full.concat(nums)).map(p => [p, carPhoto(p)]).filter(a => a[1]);
   return ps.length ? `<div class="pl-pics${ps.length > 1 ? " many" : ""}">${ps.map(([p, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(p)}"><img src="${esc(u)}" alt="รูปรถ ${esc(p)}" loading="lazy" referrerpolicy="no-referrer"></a>`).join("")}</div>` : ""; };
 /* กดรูปรถในตาราง: เปิดรูปใหญ่ในหน้านี้ ไม่ไปเว็บอื่น กดที่ไหนก็ได้หรือ Esc เพื่อปิด */
 document.addEventListener("click", e => { const a = e.target.closest && e.target.closest(".pl-pics a"); if(!a) return; e.preventDefault();
@@ -2967,6 +2971,8 @@ document.addEventListener("focusout", e => {
   const el = e.target; if(!el.closest || !el.closest("#planView")) return;
   if(el.classList.contains("pl-ed")){ const tr = el.closest("tr"), v = el.innerText.replace(/\u00a0/g, " ").replace(/\r/g, "").replace(/\n+$/, "").trim();
     planSave(tr.dataset.id, el.dataset.f, el.hasAttribute("data-ml") ? v : v.replace(/\s*\n\s*/g, " "));
+    /* แก้ทะเบียนแล้ว เปลี่ยนรูปรถในช่องนั้นทันที */
+    if(el.dataset.f === "plate"){ const td = el.closest("td"), old = td.querySelector(".pl-pics"); if(old) old.remove(); el.insertAdjacentHTML("beforebegin", platePics(v)); }
     /* ช่องพิมพ์เองที่มาแทน dropdown: พิมพ์เสร็จแล้วกลับเป็น dropdown เสมอ (ค่าที่พิมพ์จะอยู่ในรายการให้เลือก) */
     if(el.dataset.tmp){ setTimeout(() => { if(S.tab !== "clips" || S.cview !== "table") return; if(planEditing()) planDirty = true; else render(); }, 0); return; } }
   setTimeout(() => { if(planDirty && !planEditing() && S.tab === "clips" && S.cview === "table") render(); }, 0);
