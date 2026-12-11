@@ -2711,12 +2711,12 @@ function renderLead(){
       <p class="note" style="margin:0">${A.past ? "Lead เดือนที่เก็บไว้ บันทึกล่าสุด " + esc(A.at ? new Date(A.at).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"}) : "-") : (leadCacheAt ? (leadCacheSrc === "db" ? "Lead จากฐานข้อมูลบริษัท" : "Lead ชุดเดิมจากชีทรายงาน") + " อัปเดตล่าสุด " + esc(new Date(leadCacheAt).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"})) + (Date.now() - leadCacheAt > 3 * 3600e3 && new Date().getHours() >= 9 ? " · ตัวเลขอาจไม่ล่าสุด งานดึงอัตโนมัติไม่ได้รันเกิน 3 ชั่วโมง" : "") : "Lead จากฐานข้อมูลบริษัท")} (เดือน${esc(mlabel)}) · Inbox จากแท็บกรอก Inbox · จำนวนคลิปที่ลงและรอบไลฟ์นับจากปฏิทินในหน้านี้${LR.from < lo || LR.to > hi ? " · ช่วงที่เลือกมีวันที่ยังไม่มีข้อมูล Lead (มีข้อมูล " + fmt(lo) + " ถึง " + fmt(hi) + ")" : ""} · ${oneMonth ? "เป้าคิดตาม " + nDays + " วันจาก " + dim + " วันของเดือน" : "ช่วงที่เลือกคร่อม " + segs.length + " เดือน รวม " + nDays + " วัน เป้าคิดตามจำนวนวันของแต่ละเดือน"} · ${MG.key ? "เป้าตั้งในเว็บ" + (MG.key !== A.ym ? " (ชุดเดือน" + esc(ymLabel(MG.key)) + ")" : "") : "เป้าจากชีทรายงาน"}</p>
     </div>
     ${(() => {
-      /* Lead ทีมโปรดักชัน = คลิป TikTok ทุกช่อง ยกเว้น แซน และ ทะเบียน + ไลฟ์ทุกช่อง ยกเว้น ช่องขายบอส
+      /* Lead ทีมโปรดักชัน = คลิป TikTok ทุกช่อง ยกเว้น ทะเบียน (นับแซนด้วย ผู้ใช้สั่ง 11 ธ.ค. 69 เพราะเป้ารวมแซน) + ไลฟ์ทุกช่อง ยกเว้น ช่องขายบอส
          ลำดับช่องใน rows: 0 Guru, 1 ขายบอส, 2 ช่องหลัก, 3 ทะเบียน, 4 แซน, 5 ไลฟ์ 888, 6 รถเข้าใหม่, 7 เฟิร์สอ๊อกเล็ตธ์ (นับ) */
       /* การ์ดนี้แสดงยอดทั้งเดือนเสมอ ไม่ขึ้นกับช่วงวันที่ที่เลือก */
       const msum = c => c === null ? 0 : mdays.reduce((a,x) => a + num(x.r[c]), 0);
       const mrows = rows.map((r,i) => ({name:r.name, hasLive:r.hasLive, lead:msum(LEAD_COLS[i].ld), liveLead:msum(LEAD_COLS[i].lv)}));
-      const clipCh = mrows.filter((_,i) => i !== 3 && i !== 4), liveCh = mrows.filter((r,i) => i !== 1 && r.hasLive);
+      const clipCh = mrows.filter((_,i) => i !== 3), liveCh = mrows.filter((r,i) => i !== 1 && r.hasLive);
       const pClip = clipCh.reduce((a,r) => a + r.lead, 0), pLive = liveCh.reduce((a,r) => a + r.liveLead, 0);
       const short = r => r.name.replace(/^TIKTOK\s*/i, "");
       /* เป้าเป็นขั้น คิดจากยอดทั้งเดือนที่กำลังดู (ไม่ขึ้นกับช่วงวันที่ที่เลือก) */
@@ -2729,7 +2729,7 @@ function renderLead(){
       return `<div class="prodcard glass"><div class="pc-main"><span class="pc-l">Lead ทีมโปรดักชัน</span><b>${pClip + pLive}</b>
           <span class="pc-s">ทั้งเดือน · ${fmt(mlo)} ถึง ${fmt(mhi)}</span></div>
         <div class="pc-parts">
-          <div><span class="pc-l">จากคลิป</span><b>${pClip}</b><span class="pc-s">${clipCh.map(r => esc(short(r)) + " " + r.lead).join(" · ")}</span><span class="pc-x">ไม่นับ แซน และ ทะเบียน</span></div>
+          <div><span class="pc-l">จากคลิป</span><b>${pClip}</b><span class="pc-s">${clipCh.map(r => esc(short(r)) + " " + r.lead).join(" · ")}</span><span class="pc-x">ไม่นับ ทะเบียน</span></div>
           <div><span class="pc-l">จากไลฟ์</span><b>${pLive}</b><span class="pc-s">${liveCh.map(r => esc(short(r)) + " " + r.liveLead).join(" · ")}</span><span class="pc-x">ไม่นับ ไลฟ์ช่องขายบอส</span></div>
         </div>${goals}</div>`; })()}
     <div class="stats">${stat(tInbox,"Inbox รวม",0)}${stat(tLead,"Lead จากแชท",1)}${stat(tLiveLead,"Lead จากไลฟ์",2)}${stat(allLead,"Lead ทั้งหมด (รวมแอด "+ads+")",3)}${stat(tInbox ? Math.round(tLeadI/tInbox*100)+"%" : "-","Lead ÷ Inbox (วันที่กรอก Inbox)",4)}${stat(tClipT+tLiveT ? Math.round((tLead+tLiveLead)/(tClipT+tLiveT)*100)+"%" : "-","ทำได้เทียบเป้า",5)}</div>
