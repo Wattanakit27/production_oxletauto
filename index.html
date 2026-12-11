@@ -2713,21 +2713,20 @@ function renderLead(){
     ${(() => {
       /* Lead ทีมโปรดักชัน = คลิป TikTok ทุกช่อง ยกเว้น ทะเบียน (นับแซนด้วย ผู้ใช้สั่ง 11 ธ.ค. 69 เพราะเป้ารวมแซน) + ไลฟ์ทุกช่อง ยกเว้น ช่องขายบอส
          ลำดับช่องใน rows: 0 Guru, 1 ขายบอส, 2 ช่องหลัก, 3 ทะเบียน, 4 แซน, 5 ไลฟ์ 888, 6 รถเข้าใหม่, 7 เฟิร์สอ๊อกเล็ตธ์ (นับ) */
-      /* การ์ดนี้แสดงยอดทั้งเดือนเสมอ ไม่ขึ้นกับช่วงวันที่ที่เลือก */
-      const msum = c => c === null ? 0 : mdays.reduce((a,x) => a + num(x.r[c]), 0);
+      /* การ์ดนี้ตามช่วงวันที่ที่เลือก (ผู้ใช้สั่ง 11 ธ.ค. 69) · เป้าขั้นคิดตามสัดส่วนวันของแต่ละเดือนในช่วง ปัดขึ้น เลือกทั้งเดือนได้เป้าเดิม */
+      const msum = c => c === null ? 0 : sel.reduce((a,x) => a + num(x.r[c]), 0);
       const mrows = rows.map((r,i) => ({name:r.name, hasLive:r.hasLive, lead:msum(LEAD_COLS[i].ld), liveLead:msum(LEAD_COLS[i].lv)}));
       const clipCh = mrows.filter((_,i) => i !== 3), liveCh = mrows.filter((r,i) => i !== 1 && r.hasLive);
       const pClip = clipCh.reduce((a,r) => a + r.lead, 0), pLive = liveCh.reduce((a,r) => a + r.liveLead, 0);
       const short = r => r.name.replace(/^TIKTOK\s*/i, "");
-      /* เป้าเป็นขั้น คิดจากยอดทั้งเดือนที่กำลังดู (ไม่ขึ้นกับช่วงวันที่ที่เลือก) */
-      const mTot = pClip + pLive;
-      const top = PG[PG.length-1], next = PG.find(g => mTot < g), passed = PG.filter(g => mTot >= g).pop();
+      const mTot = pClip + pLive, PGR = PG.map((g,k) => Math.ceil(segs.reduce((a,sg) => a + sg.frac * (sg.g.prod[k] ?? g), 0) - 1e-9)), full = oneMonth && nDays === dim;
+      const top = PGR[PGR.length-1], next = PGR.find(g => mTot < g), passed = PGR.filter(g => mTot >= g).pop();
       const goalTxt = !next ? `ถึงเป้าสูงสุด ${top} แล้ว เกินมา ${mTot - top}` : (passed ? `ผ่านเป้า ${passed} แล้ว · ` : "") + `อีก ${next - mTot} ถึงเป้า ${next}`;
-      const goals = `<div class="pc-goal"><div class="pg-h"><span class="pc-l">เป้าทั้งเดือน ${esc(ymLabel(A.ym))}${isAdmin ? ` <button class="linkish" data-goals>ตั้งเป้า</button>` : ""}</span><span class="pg-t"><b>${mTot}</b> / ${next || top} · ${esc(goalTxt)}</span></div>
-        <div class="pg-track"><i style="width:${Math.min(mTot / top * 100, 100)}%"></i>${PG.map(g => `<span class="pg-m ${mTot >= g ? "hit" : ""}" style="left:${g / top * 100}%"></span>`).join("")}</div>
-        <div class="pg-labels">${PG.map(g => `<span class="${mTot >= g ? "hit" : ""}" style="left:${g / top * 100}%">${g}</span>`).join("")}</div></div>`;
+      const goals = `<div class="pc-goal"><div class="pg-h"><span class="pc-l">${full ? "เป้าทั้งเดือน " + esc(ymLabel(A.ym)) : "เป้าช่วงที่เลือก " + nDays + " วัน (จากเป้าเดือน " + PG.join(" / ") + ")"}${isAdmin ? ` <button class="linkish" data-goals>ตั้งเป้า</button>` : ""}</span><span class="pg-t"><b>${mTot}</b> / ${next || top} · ${esc(goalTxt)}</span></div>
+        <div class="pg-track"><i style="width:${Math.min(mTot / top * 100, 100)}%"></i>${PGR.map(g => `<span class="pg-m ${mTot >= g ? "hit" : ""}" style="left:${g / top * 100}%"></span>`).join("")}</div>
+        <div class="pg-labels">${PGR.map(g => `<span class="${mTot >= g ? "hit" : ""}" style="left:${g / top * 100}%">${g}</span>`).join("")}</div></div>`;
       return `<div class="prodcard glass"><div class="pc-main"><span class="pc-l">Lead ทีมโปรดักชัน</span><b>${pClip + pLive}</b>
-          <span class="pc-s">ทั้งเดือน · ${fmt(mlo)} ถึง ${fmt(mhi)}</span></div>
+          <span class="pc-s">${full ? "ทั้งเดือน · " : "ช่วงที่เลือก · "}${fmt(LR.from)} ถึง ${fmt(LR.to)}</span></div>
         <div class="pc-parts">
           <div><span class="pc-l">จากคลิป</span><b>${pClip}</b><span class="pc-s">${clipCh.map(r => esc(short(r)) + " " + r.lead).join(" · ")}</span><span class="pc-x">ไม่นับ ทะเบียน</span></div>
           <div><span class="pc-l">จากไลฟ์</span><b>${pLive}</b><span class="pc-s">${liveCh.map(r => esc(short(r)) + " " + r.liveLead).join(" · ")}</span><span class="pc-x">ไม่นับ ไลฟ์ช่องขายบอส</span></div>
