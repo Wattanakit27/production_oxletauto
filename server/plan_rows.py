@@ -85,7 +85,7 @@ def apply(rows, channel, have, set_doc, today, by="u_local"):
 # ---- the month plan: every channel in one file (plans/month-YYYY-MM.json), dates are SHOOT dates
 MONTH_ID_RE = re.compile(r"^m\d{4}-\d{1,3}$")
 MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
-MONTH_LIMITS = {"type": 40, "model": 60, "plate": 120, "note": 600, "host": 40}
+MONTH_LIMITS = {"type": 40, "model": 60, "plate": 120, "note": 600, "host": 40, "hook": 400, "story": 2000, "cta": 600}
 MONTH_MAX_ROWS = 400
 
 
@@ -96,7 +96,7 @@ def _mine(cur):
         return False
     return ((cur.get("story") or "") == (a.get("story") or "") and (cur.get("plate") or "") == (a.get("plate") or "")
             and (cur.get("model") or "") == (a.get("model") or "") and cur.get("type") == a.get("type")
-            and not (cur.get("hook") or "").strip() and not cur.get("shot") and (cur.get("status") or "") in ("", "รอถ่าย"))
+            and (cur.get("hook") or "").strip() == (a.get("hook") or "").strip() and not cur.get("shot") and (cur.get("status") or "") in ("", "รอถ่าย"))
 
 
 def clean_month(payload, channels):
@@ -149,7 +149,8 @@ def apply_month(month, rows, lives, have, have_lives, set_doc, delete_doc, today
     now, added, refreshed, kept, removed = int(time.time() * 1000), 0, 0, 0, 0
     ids = {r["id"] for r in rows}
     for r in rows:
-        auto = {"plate": r["plate"], "story": "", "model": r["model"], "type": r["type"], "note": r["note"]}
+        # hook / story / cta written by the planner count as the planner's own: the row stays "untouched" until the team edits them
+        auto = {"plate": r["plate"], "story": r["story"], "hook": r["hook"], "cta": r["cta"], "model": r["model"], "type": r["type"], "note": r["note"]}
         cur = have.get(r["id"])
         if cur is None and r.get("of"):
             # a car split out of a sale row: when the team already works on that row with all its plates in it
@@ -159,10 +160,11 @@ def apply_month(month, rows, lives, have, have_lives, set_doc, delete_doc, today
                 kept += 1
                 continue
         mine = cur is not None and _mine(cur) and (cur.get("shoot") or cur.get("date") or "") >= today
-        same = cur is not None and (cur.get("ch"), cur.get("date") or "", cur.get("shoot") or "", cur.get("plate") or "", cur.get("model") or "", cur.get("type")) == (
-            r["ch"], r["date"], r["shoot"], r["plate"], r["model"], r["type"])
+        same = cur is not None and (cur.get("ch"), cur.get("date") or "", cur.get("shoot") or "", cur.get("plate") or "", cur.get("model") or "", cur.get("type"),
+                                    cur.get("hook") or "", cur.get("story") or "", (cur.get("auto") or {}).get("cta") or "") == (
+            r["ch"], r["date"], r["shoot"], r["plate"], r["model"], r["type"], r["hook"], r["story"], r["cta"])
         if cur is None or (mine and not same):
-            doc = {"date": r["date"], "shoot": r["shoot"], "ch": r["ch"], "type": r["type"], "model": r["model"], "plate": r["plate"], "hook": "", "story": "", "cta": "",
+            doc = {"date": r["date"], "shoot": r["shoot"], "ch": r["ch"], "type": r["type"], "model": r["model"], "plate": r["plate"], "hook": r["hook"], "story": r["story"], "cta": r["cta"],
                    "host": r["host"], "owner": "", "note": r["note"], "status": "รอถ่าย", "shot": False, "cam": "", "posts": {}, "auto": auto,
                    "createdAt": now, "updatedAt": now, "updatedBy": by}
             if r["count"]:
@@ -171,7 +173,8 @@ def apply_month(month, rows, lives, have, have_lives, set_doc, delete_doc, today
                 note = cur.get("note") or ""
                 if note.strip() and note != (cur["auto"].get("note") or ""):
                     doc["note"] = note                      # a note the team typed stays
-                doc.update(host=cur.get("host") or r["host"], owner=cur.get("owner") or "", cta=cur.get("cta") or "", createdAt=cur.get("createdAt") or now)
+                own_cta = (cur.get("cta") or "") not in ("", cur["auto"].get("cta") or "")   # a CTA the team typed stays
+                doc.update(host=cur.get("host") or r["host"], owner=cur.get("owner") or "", cta=cur.get("cta") if own_cta else r["cta"], createdAt=cur.get("createdAt") or now)
             set_doc("clips", r["id"], doc)
             added, refreshed = added + (cur is None), refreshed + (cur is not None)
         elif not mine:
