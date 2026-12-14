@@ -498,6 +498,12 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .plan input.pl-date:hover,.plan input.pl-date:focus{border-color:var(--field-border);background:var(--glass-strong);outline:none}
 .plan .pl-shot{display:flex;align-items:center;gap:4px;font-size:11.5px;white-space:nowrap;cursor:pointer}
 .plan .pl-shot input{width:15px;height:15px;accent-color:var(--ok)}
+/* ติ๊กตรวจแผน: ขอข้อมูลเพิ่ม = ทั้งแถวแดงอ่อน */
+.plan .pl-rv{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.plan .pl-shot.more input{accent-color:var(--bad,#e5484d)}
+.plan tr.pl-row.pl-more td,.plan tr.pl-row.pl-more:hover td{background:color-mix(in srgb,var(--bad,#e5484d) 13%,transparent)}
+.plan .pl-rvb{display:inline-block;margin-top:4px;font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--ok) 20%,transparent)}
+.plan .pl-rvb.more{background:color-mix(in srgb,var(--bad,#e5484d) 22%,transparent)}
 .plan .pl-id{display:block;margin-top:3px;border:0;background:none;padding:0;font:inherit;font-size:11px;color:var(--muted);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .plan .pl-id:hover{color:var(--accent)}
 .plan tr.pl-row:hover td{background:color-mix(in srgb,var(--accent) 4%,transparent)}
@@ -1228,14 +1234,15 @@ function renderPlan(list){
       html += `<tr class="pl-week"><td colspan="13">Week ${wk} · ${wr.length} รายการ ${wr.reduce((a,q) => a + q.count, 0)} คลิป</td></tr>`; }
     if(r.tp !== tp){ tp = r.tp; const tr = rows.filter(q => q.week === wk && q.tp === tp);
       html += `<tr class="pl-topic"><td colspan="13">${PLAN_TOPICS[tp]} · ${tr.length} รายการ ${tr.reduce((a,q) => a + q.count, 0)} คลิป</td></tr>`; }
-    html += `<tr class="pl-row" data-id="${esc(x.id)}"><td>${ed ? `<select class="pl-in pl-wks" data-f="week" aria-label="Week">${uniq([1,2,3,4,5].concat([r.week])).sort((a,b) => a - b).map(w => `<option value="${w}" ${w === r.week ? "selected" : ""}>Week ${w}</option>`).join("")}</select>` : `<span class="pl-wk">Week ${r.week}</span>`}</td>
+    html += `<tr class="pl-row${x.review === "more" ? " pl-more" : ""}" data-id="${esc(x.id)}"><td>${ed ? `<select class="pl-in pl-wks" data-f="week" aria-label="Week">${uniq([1,2,3,4,5].concat([r.week])).sort((a,b) => a - b).map(w => `<option value="${w}" ${w === r.week ? "selected" : ""}>Week ${w}</option>`).join("")}</select>` : `<span class="pl-wk">Week ${r.week}</span>`}</td>
       <td>${ed ? `<select class="pl-in pl-chs" data-f="ch" style="--c:${chColor(x.ch)}" aria-label="ช่องที่ลง">${uniq(channels().concat(x.ch ? [x.ch] : [])).map(c => opt(c, x.ch)).join("")}</select>` : `<span class="pl-ch" style="--c:${chColor(x.ch)}">${esc(x.ch || "-")}</span>`}</td>
       <td>${pk(x, "type")}</td><td>${pk(x, "model")}</td><td class="num">${ed ? `<input class="pl-in pl-num" type="number" min="1" step="1" inputmode="numeric" data-f="count" value="${r.count}" aria-label="จำนวนคลิป">` : r.count}</td>
       <td>${platePics(x.plate)}${txt(x, "plate")}</td><td>${txt(x, "hook", 1)}</td><td>${txt(x, "story", 1)}</td><td>${txt(x, "cta", 1)}</td><td>${pk(x, "host")}</td>
       <td>${dt(x, "shoot")}</td><td>${dt(x, "date")}</td>
       <td>${ed ? `<label class="pl-shot"><input class="pl-in" type="checkbox" data-f="shot" ${x.shot ? "checked" : ""}> ถ่ายแล้ว</label>
-          <select class="pl-in pl-st badge s-${stCls(x.status||"")}" data-f="status" aria-label="สถานะ">${STATUSES.concat([""]).map(v => opt(v, x.status || "", stLabel(v))).join("")}</select>`
-        : `<span class="pl-ck ${x.shot ? "on" : ""}">${x.shot ? "✓" : ""}</span><span class="badge s-${stCls(x.status||"")}">${esc(stLabel(x.status))}</span>`}</td></tr>`; }
+          <select class="pl-in pl-st badge s-${stCls(x.status||"")}" data-f="status" aria-label="สถานะ">${STATUSES.concat([""]).map(v => opt(v, x.status || "", stLabel(v))).join("")}</select>
+          <span class="pl-rv"><label class="pl-shot more"><input class="pl-in" type="checkbox" data-f="review" data-v="more" ${x.review === "more" ? "checked" : ""}> ขอข้อมูลเพิ่ม</label><label class="pl-shot"><input class="pl-in" type="checkbox" data-f="review" data-v="ok" ${x.review === "ok" ? "checked" : ""}> ผ่าน</label></span>`
+        : `<span class="pl-ck ${x.shot ? "on" : ""}">${x.shot ? "✓" : ""}</span><span class="badge s-${stCls(x.status||"")}">${esc(stLabel(x.status))}</span>${x.review === "more" ? `<span class="pl-rvb more">ขอข้อมูลเพิ่ม</span>` : x.review === "ok" ? `<span class="pl-rvb">ผ่าน</span>` : ""}`}</td></tr>`; }
   box.innerHTML = head + `<div class="tablebox glass plan"><table><colgroup><col style="width:6%"><col style="width:9.5%"><col style="width:6%"><col style="width:7%"><col style="width:4%"><col style="width:8%"><col style="width:12%"><col style="width:12.5%"><col style="width:9.5%"><col style="width:4.5%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup>
     <thead><tr><th>Week</th><th>ช่องที่ลง</th><th>หัวข้อคลิป</th><th>รุ่นรถ</th><th>จำนวน</th><th>ทะเบียน</th><th>HOOK</th><th>STORY</th><th>CTA</th><th>พิธีกร</th><th>วันถ่าย</th><th>วันโพสต์</th><th>สถานะ</th></tr></thead><tbody>${html}</tbody></table></div>`;
   labelTables(box);
@@ -3008,6 +3015,7 @@ document.addEventListener("change", e => {
     return; }
   if(f === "ch" && !el.value) return;
   let v = el.type === "checkbox" ? el.checked : el.value;
+  if(f === "review") v = el.checked ? el.dataset.v : "";   /* ขอข้อมูลเพิ่ม / ผ่าน เลือกได้อย่างเดียว ติ๊กซ้ำเพื่อเอาออก */
   if(f === "week") v = Math.round(+v) || null;
   if(f === "count") v = el.value.trim() === "" ? null : Math.max(1, Math.min(99, Math.round(+el.value) || 1));
   if(el.type !== "date") el.blur();

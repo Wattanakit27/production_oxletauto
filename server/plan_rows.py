@@ -175,6 +175,8 @@ def apply_month(month, rows, lives, have, have_lives, set_doc, delete_doc, today
                     doc["note"] = note                      # a note the team typed stays
                 own_cta = (cur.get("cta") or "") not in ("", cur["auto"].get("cta") or "")   # a CTA the team typed stays
                 doc.update(host=cur.get("host") or r["host"], owner=cur.get("owner") or "", cta=cur.get("cta") if own_cta else r["cta"], createdAt=cur.get("createdAt") or now)
+                if cur.get("review"):                       # the team's review mark (ขอข้อมูลเพิ่ม / ผ่าน) stays
+                    doc["review"] = cur["review"]
             set_doc("clips", r["id"], doc)
             added, refreshed = added + (cur is None), refreshed + (cur is not None)
         elif not mine:
