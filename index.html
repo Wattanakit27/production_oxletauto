@@ -321,6 +321,11 @@ tr.total td{font-weight:700}
 .lgd{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
 .lgd i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-left:6px}
 .chart{width:100%;height:auto;display:block}
+.chartwrap{position:relative}
+.chart .chit{fill:transparent;cursor:pointer}
+.chart .chit:hover,.chart .chit.on{fill:color-mix(in srgb,var(--brand1) 10%,transparent)}
+.ctip{position:absolute;z-index:5;pointer-events:none;background:var(--card,#fff);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12.5px;line-height:1.5;white-space:nowrap;box-shadow:0 6px 20px rgba(40,20,90,.18);transform:translate(-50%,calc(-100% - 8px))}
+.ctip b{font-weight:700}.ctip i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .gbar{transform-origin:bottom;transform-box:fill-box;animation:growy .8s var(--spring) both}
 @keyframes growy{from{transform:scaleY(0)}}
 .hbars{display:grid;gap:10px}
@@ -2757,12 +2762,27 @@ function dailyChart(sel){
   for(let v = 0; v <= max; v += step) g += `<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="var(--muted)">${v}</text>`;
   const every = Math.ceil(n / 10);
   const bars = sel.map((x,i) => { const x0 = pl + i*bw, w = Math.max(3, bw*0.38), d = fromIso(x.d);
-    return `<g><title>${fmt(x.d)} · Inbox ${inb[i]} · Lead ${ld[i]}</title>
+    return `<g>
       <rect x="${x0 + bw*0.1}" y="${y(inb[i])}" width="${w}" height="${y(0)-y(inb[i])}" rx="3" style="fill:color-mix(in srgb,var(--brand1) 30%,transparent)" class="gbar" />
       <rect x="${x0 + bw*0.1 + w + 2}" y="${y(ld[i])}" width="${w}" height="${y(0)-y(ld[i])}" rx="3" style="fill:var(--brand2)" class="gbar"/>
       ${i % every === 0 ? `<text x="${x0 + bw/2}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--muted)">${d.getDate()}</text>` : ""}</g>`; }).join("");
-  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="กราฟ Inbox และ Lead รายวัน">${g}${bars}</svg>`;
+  /* ชี้เมาส์ (หรือแตะบนมือถือ) ที่วันไหน ขึ้นตัวเลขของวันนั้น */
+  const hits = sel.map((x,i) => `<rect class="chit" x="${pl + i*bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" rx="4" data-tip="${esc(fmt(x.d))}|${inb[i]}|${ld[i]}"/>`).join("");
+  return `<div class="chartwrap"><svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="กราฟ Inbox และ Lead รายวัน">${g}${bars}${hits}</svg></div>`;
 }
+function chartTip(e){
+  const h = e.target.closest && e.target.closest(".chit"), wrap = h && h.closest(".chartwrap");
+  document.querySelectorAll(".ctip").forEach(t => { if(!wrap || t.parentNode !== wrap) t.remove(); });
+  document.querySelectorAll(".chit.on").forEach(r => { if(r !== h) r.classList.remove("on"); });
+  if(!h) return;
+  const [d, inb, ld] = h.dataset.tip.split("|"), wb = wrap.getBoundingClientRect(), hb = h.getBoundingClientRect();
+  let t = wrap.querySelector(".ctip"); if(!t){ t = document.createElement("div"); t.className = "ctip"; wrap.appendChild(t); }
+  t.innerHTML = `<b>${d}</b><br><i style="background:color-mix(in srgb,var(--brand1) 30%,transparent)"></i>Inbox <b>${inb}</b><br><i style="background:var(--brand2)"></i>Lead ทั้งหมด <b>${ld}</b>${+inb ? `<br>Lead ÷ Inbox <b>${Math.round(ld / inb * 100)}%</b>` : ""}`;
+  const x = Math.min(Math.max(hb.left - wb.left + hb.width / 2, 70), wb.width - 70);
+  t.style.left = x + "px"; t.style.top = Math.max(hb.top - wb.top + 40, 60) + "px"; h.classList.add("on");
+}
+document.addEventListener("mouseover", chartTip);
+document.addEventListener("click", e => { if(e.target.closest && e.target.closest(".chit")) chartTip(e); else if(document.querySelector(".ctip")) chartTip(e); });
 function channelBars(rows){
   const list = rows.map(r => { const t = Math.round(r.rLead), a = r.lead + r.liveLead; return {name:r.name.replace(/^TIKTOK\s*/i,""), a, t, p: t > 0 ? Math.round(a/t*100) : null, c:chColor(r.ch)}; });
   return `<div class="hbars">${list.map(x => `<div class="hb"><span class="hb-n">${esc(x.name)}</span>
