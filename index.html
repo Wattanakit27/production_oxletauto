@@ -346,9 +346,6 @@ tr.total td{font-weight:700}
 .pc-l{display:block;font-size:12.5px;font-weight:600;color:var(--label)}
 .pc-s{display:block;font-size:12px;color:var(--muted);line-height:1.5}
 .pc-x{display:block;font-size:11px;color:var(--muted);opacity:.8}
-/* กล่อง Lead IG: สีชมพู IG แยกจากการ์ดทีมโปรดักชันให้เห็นชัดว่าไม่ใช่ TikTok */
-.igcard{background:linear-gradient(120deg,color-mix(in srgb,#d6249f 14%,var(--glass-strong)),var(--glass-strong) 65%)}
-.igcard .pc-main b{font-size:34px;color:#d6249f}
 .pc-goal{grid-column:1/-1;display:grid;gap:6px;padding-top:12px;border-top:1px solid var(--line)}
 .pg-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .pg-t{font-size:13px;color:var(--muted)}
@@ -2495,7 +2492,6 @@ function submitGoals(f){
    และเก็บแยกรายเดือนไว้ใน leadmonths/<ปี-เดือน> ให้ดู Lead ย้อนหลังได้ แม้ชีทรายงานเปลี่ยนไปเดือนใหม่แล้ว */
 const liveLead = {rep:false, set:false}; let leadCacheStr = null, leadCacheAt = null, leadCacheSrc = "";   /* leadCacheSrc: "db" = ชุดที่งานอัตโนมัติดึงจากฐานข้อมูลบริษัท */
 let leadMonths = {}; const leadMonthStr = {};
-let leadIg = {};   /* Lead IG แยกจาก TikTok: leadig/<ปี-เดือน> = {days:{วันที่:{ช่อง:n}}} งานดึงอัตโนมัติเขียน */
 const monthOf = rows => { for(const r of rows || []){ const d = dmyToIso(r && r[0]); if(d) return d.slice(0,7); } return ""; };
 const ymLabel = ym => { const [y,m] = ym.split("-").map(Number); return TH_MONTHS[m-1] + " " + (y+543); };
 /* เดือนหลักของ Dashboard = เดือนของวันสุดท้ายในช่วงที่เลือก (ใช้กับการ์ดทีมโปรดักชัน เป้าเป็นขั้น และฟอร์มตั้งเป้า) */
@@ -2747,20 +2743,6 @@ function renderLead(){
           <div><span class="pc-l">จากคลิป</span><b>${pClip}</b><span class="pc-s">${clipCh.map(r => esc(short(r)) + " " + r.lead).join(" · ")}</span><span class="pc-x">ไม่นับ ทะเบียน</span></div>
           <div><span class="pc-l">จากไลฟ์</span><b>${pLive}</b><span class="pc-s">${liveCh.map(r => esc(short(r)) + " " + r.liveLead).join(" · ")}</span><span class="pc-x">ไม่นับ ไลฟ์ช่องขายบอส</span></div>
         </div>${goals}</div>`; })()}
-    ${(() => {
-      /* Lead IG: แยกกล่องของตัวเอง ไม่รวมในตัวเลข TikTok ด้านบน (ผู้ใช้สั่ง 14 ธ.ค. 69) */
-      const igDays = [], igCh = {};
-      for(const ym in leadIg) for(const d in leadIg[ym]){ if(d < LR.from || d > LR.to) continue;
-        let n = 0; for(const k in leadIg[ym][d]){ const v = num(leadIg[ym][d][k]); n += v; igCh[k] = (igCh[k] || 0) + v; }
-        if(n) igDays.push([d, n]); }
-      igDays.sort((a,b) => a[0] < b[0] ? -1 : 1);
-      const igTot = igDays.reduce((a,x) => a + x[1], 0), chName = k => "IG " + k.replace(/^(ig|instagram|ไอจี)/i, "");
-      return `<div class="prodcard glass igcard"><div class="pc-main"><span class="pc-l">Lead IG</span><b>${igTot}</b>
-          <span class="pc-s">${fmt(LR.from)} ถึง ${fmt(LR.to)} · แยกจาก TikTok ไม่นับรวมในตัวเลขอื่นของหน้านี้</span></div>
-        <div class="pc-parts">
-          <div><span class="pc-l">แยกช่อง</span><span class="pc-s">${Object.keys(igCh).length ? Object.entries(igCh).sort((a,b) => b[1] - a[1]).map(([k,n]) => esc(chName(k)) + " " + n).join(" · ") : "ยังไม่มี Lead IG ในช่วงนี้"}</span></div>
-          <div><span class="pc-l">รายวัน</span><span class="pc-s">${igDays.length ? igDays.map(([d,n]) => fmt(d) + " " + n).join(" · ") : "-"}</span></div>
-        </div></div>`; })()}
     <div class="stats">${stat(tInbox,"Inbox รวม",0)}${stat(tLead,"Lead จากแชท",1)}${stat(tLiveLead,"Lead จากไลฟ์",2)}${stat(allLead,"Lead ทั้งหมด (รวมแอด "+ads+")",3)}${stat(tInbox ? Math.round(tLeadI/tInbox*100)+"%" : "-","Lead ÷ Inbox (วันที่กรอก Inbox)",4)}${stat(tClipT+tLiveT ? Math.round((tLead+tLiveLead)/(tClipT+tLiveT)*100)+"%" : "-","ทำได้เทียบเป้า",5)}</div>
     <div class="dash-grid">
       <div class="chartcard glass"><div class="ch-h"><h3>Inbox และ Lead รายวัน</h3><span class="lgd"><i style="background:color-mix(in srgb,var(--brand1) 30%,transparent)"></i>Inbox<i style="background:var(--brand2)"></i>Lead ทั้งหมด</span></div>${dailyChart(sel)}</div>
@@ -3077,7 +3059,6 @@ fetch("data.json").then(r => r.json()).then(d => { if(!leadRaw){ leadRaw = d.lea
   db.doc("sync/state").onSnapshot(s => { if(s.exists){ sync.state = s.data(); if(!sync.busy && !sync.err) sync.msg = ""; paintSync(); } }, () => {});
   db.doc("cache/lead").onSnapshot(applyLeadCache, () => {});
   db.collection("leadmonths").onSnapshot(applyLeadMonths, () => {});
-  db.collection("leadig").onSnapshot(s => { const m = {}; for(const d of s.docs){ const c = d.data(); if(c && c.days && typeof c.days === "object") m[d.id] = c.days; } leadIg = m; if(S.tab === "lead") render(); }, () => {});
   maybeCacheLead();
   db.collection("inbox").onSnapshot(s => {
     const m = {}; for(const d of s.docs) m[d.id] = {...d.data()};
