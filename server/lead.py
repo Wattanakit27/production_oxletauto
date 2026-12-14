@@ -118,6 +118,19 @@ def count_rows(rows, cmap):
     return counts, unmatched
 
 
+IG_RE = re.compile(r"^ig|instagram|ไอจี")
+
+
+def ig_counts(rows):
+    """Instagram leads, kept apart from the TikTok table: {iso day: {channel: n}} (channel = the sheet's text without spaces)."""
+    out = {}
+    for d, k, p, n in rows:
+        if k and IG_RE.search(k):
+            o = out.setdefault(str(d)[:10], {})
+            o[k] = o.get(k, 0) + n
+    return out
+
+
 def build_rows(counts, prev, today):
     """The month table in the shape the page reads (34 columns, one row per day, blank row, total row)."""
     y, m, dd = today.year, today.month, today.day
@@ -202,6 +215,8 @@ def pull(get_doc, set_doc, today=None):
     if total_rows > 0 and age is not None and age > 180:
         return "ERROR the database copy of the lead sheet is %d minutes old (its own sync looks stopped)" % age
     counts, unmatched = count_rows(rows, cmap)
+    ig = ig_counts(rows)                                  # IG leads go to their own document, shown as a separate block
+    set_doc("leadig", ym, {"days": ig, "at": int(time.time() * 1000)})
     rep, tot = build_rows(counts, prev, today)
     bad = check(rep, today)
     if bad:

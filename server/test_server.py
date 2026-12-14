@@ -277,6 +277,10 @@ ck("lead rows: plate tab counts only for the plate channel, other tabs as before
 repP, totP = lead.build_rows(cnt, prev11, datetime.date(2026, 12, 2))
 ck("lead table: plate column is the database count, not the stored 9", repP[0][11] == "3" and repP[0][28] == "6"
    and lead.check(repP, datetime.date(2026, 12, 2)) == "")
+ck("lead IG: Instagram rows counted apart by day and channel, TikTok and pages left out",
+   lead.ig_counts([("2026-12-03", "igบอสเจมส์ทะเบียนเทพ", True, 1), ("2026-12-03", "igบอสเจมส์ทะเบียนเทพ", True, 1),
+                   ("2026-12-04", "instagramช่องหลัก", False, 2), ("2026-12-04", "tiktokguru", False, 5), ("2026-12-04", "เพจบ้านเก่า", False, 3)])
+   == {"2026-12-03": {"igบอสเจมส์ทะเบียนเทพ": 2}, "2026-12-04": {"instagramช่องหลัก": 2}})
 
 ok = all(results)
 print("\n%d checks, %s" % (len(results), "all passed" if ok else "%d FAILED" % results.count(False)))
