@@ -135,6 +135,17 @@ def delete_doc(col, doc_id):
         c.execute("begin immediate")
         _next_seq(c, col, doc_id)
         c.execute("delete from docs where col = ? and id = ?", (col, doc_id))
+        if col == "clips":                          # remembered so a plan import never brings back a clip the team deleted
+            c.execute("insert into meta(k, v) values(?, ?) on conflict(k) do update set v = excluded.v", ("gone:clips:" + doc_id, str(int(time.time()))))
+
+
+def gone_clips():
+    """Ids of clips that were deleted and are not back: remembered deletes, plus older deletes still in the change log."""
+    with connect() as c:
+        ids = {r[0][len("gone:clips:"):] for r in c.execute("select k from meta where k like 'gone:clips:%'")}
+        ids |= {r[0] for r in c.execute("select distinct id from log where col = 'clips'")}
+        have = {r[0] for r in c.execute("select id from docs where col = 'clips'")}
+    return ids - have
 
 
 def list_col(col):

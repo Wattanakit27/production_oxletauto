@@ -279,5 +279,12 @@ ck("lead table: plate column is the database count, not the stored 9", repP[0][1
    and lead.check(repP, datetime.date(2026, 12, 2)) == "")
 
 ok = all(results)
+# a clip the team deleted must not come back when the plan file changes (feedback 16 ธ.ค. 69)
+app.set_doc("clips", "m1299-1", {"ch": "A", "type": "ขาย"}); app.set_doc("clips", "m1299-2", {"ch": "A", "type": "ขาย"})
+app.delete_doc("clips", "m1299-1")
+_g = app.gone_clips()
+app.set_doc("clips", "m1299-1", {"ch": "A", "type": "ขาย"})
+ck("deleted clip: remembered as gone, a kept clip is not, and it is no longer gone once it exists again",
+   "m1299-1" in _g and "m1299-2" not in _g and "m1299-1" not in app.gone_clips())
 print("\n%d checks, %s" % (len(results), "all passed" if ok else "%d FAILED" % results.count(False)))
 raise SystemExit(0 if ok else 1)

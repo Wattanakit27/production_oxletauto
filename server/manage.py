@@ -165,12 +165,16 @@ def import_plans(folder):
                     print("weekly.json: kept the topics edited on the web")
             elif f.name.startswith("month-"):
                 month, rows, lives = plan_rows.clean_month(j, channels)
+                gone = app.gone_clips()                    # a clip the team deleted stays deleted (it used to come back on the next plan change)
+                rows = [r for r in rows if r["id"] not in gone]
                 have = {d["id"]: d["data"] for d in app.list_col("clips")[0]}
                 have_lives = {d["id"]: d["data"] for d in app.list_col("lives")[0]}
                 print("%s: %d rows, added %d, refreshed %d, left alone %d, removed %d, lives added %d" % (
                     (f.name, len(rows)) + plan_rows.apply_month(month, rows, lives, have, have_lives, app.set_doc, app.delete_doc, today, "u_planner")))
             else:
                 channel, rows = plan_rows.clean(j, channels)
+                gone = app.gone_clips()
+                rows = [r for r in rows if r["id"] not in gone]
                 have = {d["id"]: d["data"] for d in app.list_col("clips")[0]}
                 print("%s: %d rows, added %d, refreshed %d, left alone %d" % ((f.name, len(rows)) + plan_rows.apply(rows, channel, have, app.set_doc, today, "u_planner")))
             done += 1
