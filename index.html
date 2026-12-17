@@ -541,6 +541,12 @@ body.present .plan table{font-size:14px}
 .pq-card.on{opacity:.75}
 .pq-img{width:96px;height:72px;border-radius:8px;overflow:hidden;background:color-mix(in srgb,var(--muted) 18%,transparent)}
 .pq-img img{width:100%;height:100%;object-fit:cover;display:block}
+.pq-zoom{display:block;width:100%;height:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.pq-lb{position:fixed;inset:0;z-index:999;display:grid;place-items:center;padding:24px;background:rgba(10,8,20,.82);cursor:zoom-out}
+.pq-lb figure{margin:0;display:grid;gap:8px;justify-items:center;max-width:100%}
+.pq-lb img{max-width:min(1100px,94vw);max-height:84vh;border-radius:10px;object-fit:contain;background:#000}
+.pq-lb figcaption{color:#fff;font-size:14px;font-weight:600;text-align:center}
+.pq-lbx{position:absolute;top:14px;right:18px;width:40px;height:40px;border-radius:50%;border:0;font-size:24px;line-height:1;color:#fff;background:rgba(255,255,255,.15);cursor:pointer}
 .pq-b{display:grid;gap:3px;min-width:0}
 .pq-plate{font-size:15px}
 .pq-name{font-size:12.5px;line-height:1.35;color:var(--label);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -1354,7 +1360,7 @@ function renderPhoto(){
   const wait = all.filter(c => !(photoShot[c.code] && photoShot[c.code].shot)), done = all.filter(c => photoShot[c.code] && photoShot[c.code].shot);
   const card = c => { const d = days(c.in), sh = photoShot[c.code], on = !!(sh && sh.shot);
     return `<div class="pq-card glass${on ? " on" : ""}">
-      <div class="pq-img">${c.thumb ? `<img src="${esc(c.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</div>
+      <div class="pq-img">${c.thumb ? `<button class="pq-zoom" data-pqbig="${esc(c.thumb.replace("/cars/thumbs/", "/cars/images/"))}" data-pqcap="${esc(c.plate + " · " + c.name.replace(/^\([A-D]\)\s*/, ""))}" title="ดูรูปใหญ่" aria-label="ดูรูปใหญ่ ${esc(c.plate)}"><img src="${esc(c.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>` : ""}</div>
       <div class="pq-b"><b class="pq-plate">${esc(c.plate || "-")}</b><span class="pq-name">${esc(c.name.replace(/^\([A-D]\)\s*/, ""))}</span>
         <span class="pq-meta"><span class="pq-chip">${esc(PQ_STAGE[c.stage] || c.stage)}</span>${c.branch ? `<span class="pq-chip">${esc(PQ_BRANCH[c.branch] || c.branch)}</span>` : ""}<span>เข้า ${c.in ? fmt(c.in) : "-"}${d !== null ? ` · <span class="${d >= 3 && !on ? "pq-late" : ""}">รอ ${d} วัน</span>` : ""}</span><span>รูปใน autosoft ${c.n}</span></span>
         ${canWrite ? `<label class="pq-tick"><input type="checkbox" data-pqshot="${esc(c.code)}"${on ? " checked" : ""}> ถ่ายแล้ว</label>` : (on ? `<span class="pq-chip ok">ถ่ายแล้ว</span>` : "")}
@@ -1377,6 +1383,14 @@ document.addEventListener("change", async e => { const t = e.target; if(!t.datas
   try{ await withRetry(() => db.collection("photoshot").doc(id).set(photoShot[id])); }
   catch(err){ if(prev) photoShot[id] = prev; else delete photoShot[id]; render(); toast(dbErr(err)); } });
 document.addEventListener("input", e => { if(e.target.id !== "pqSearch") return; S.pq = e.target.value; const p = e.target.selectionStart; render(); const n = $("pqSearch"); if(n){ n.focus(); n.setSelectionRange(p, p); } });
+/* กดรูปการ์ดแล้วเปิดรูปเต็มของ autosoft (ไฟล์ /cars/images/ ชื่อเดียวกับรูปย่อ) · กดที่ไหนก็ได้หรือ Esc เพื่อปิด */
+document.addEventListener("click", e => { const z = e.target.closest && e.target.closest("[data-pqbig]");
+  const open = document.querySelector(".pq-lb"); if(open && !z){ if(e.target.closest(".pq-lb")) open.remove(); return; }
+  if(!z) return;
+  const lb = document.createElement("div"); lb.className = "pq-lb"; lb.setAttribute("role", "dialog"); lb.setAttribute("aria-label", "รูปรถ");
+  lb.innerHTML = `<figure><img src="${esc(z.dataset.pqbig)}" alt="" referrerpolicy="no-referrer"><figcaption>${esc(z.dataset.pqcap)}</figcaption></figure><button class="pq-lbx" aria-label="ปิด">×</button>`;
+  document.body.appendChild(lb); });
+document.addEventListener("keydown", e => { if(e.key === "Escape"){ const o = document.querySelector(".pq-lb"); if(o) o.remove(); } });
 document.addEventListener("click", async e => { const b = e.target.closest && e.target.closest("[data-pqb],[data-pqpull]"); if(!b) return;
   if(b.hasAttribute("data-pqb")){ S.pqb = b.dataset.pqb; render(); return; }
   b.disabled = true; b.textContent = "กำลังดึง…";
