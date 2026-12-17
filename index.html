@@ -1367,7 +1367,7 @@ function renderPhoto(){
         ${on && sh.at ? `<span class="pq-meta">ติ๊กเมื่อ ${esc(new Date(sh.at).toLocaleString("th-TH", {dateStyle:"short", timeStyle:"short"}))} · รอรูปขึ้น autosoft</span>` : ""}</div></div>`; };
   box.innerHTML = `
     <div class="controls glass" style="position:static"><div class="row">
-      <input class="pl-f" id="pqSearch" placeholder="ค้นทะเบียน / รุ่น" value="${esc(S.pq || "")}" style="max-width:220px">
+      <input type="search" id="pqSearch" placeholder="ค้นหา ทะเบียน รุ่นรถ" value="${esc(S.pq || "")}">
       <button class="chip" data-pqb=""${br ? "" : ' aria-pressed="true"'}>ทุกสาขา</button><button class="chip" data-pqb="BK"${br === "BK" ? ' aria-pressed="true"' : ""}>บ้านเก่า</button><button class="chip" data-pqb="ON"${br === "ON" ? ' aria-pressed="true"' : ""}>อ่อนนุช</button>
 </div>
       <p class="note" style="margin:0">รถในสต็อกที่ autosoft ยังมีรูปไม่ถึง 4 รูป (ยังไม่ได้ถ่ายหน้าแบ็คดรอป) · คอมสำนักงานเช็กวันละ 2 รอบ 09:00 และ 16:00 · รายการเปลี่ยนล่าสุด ${photoQ.at ? esc(new Date(photoQ.at).toLocaleString("th-TH", {dateStyle:"medium", timeStyle:"short"})) : "-"} · พอรูปขึ้น autosoft แล้ว คันนั้นจะหายจากหน้านี้เอง</p></div>
