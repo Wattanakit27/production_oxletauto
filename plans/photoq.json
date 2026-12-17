@@ -1,0 +1,475 @@
+{
+"cars": [
+{
+"code": "CS04086",
+"plate": "6ขญ461",
+"name": "(A) Isuzu Mux 3.0 RS 2WD 2024 (S) (1.1) (12/69)",
+"stage": "repair_done",
+"branch": "ON",
+"n": 1,
+"in": "2027-12-11",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/88113fdde3ca7108661654720210ced9.jpeg"
+},
+{
+"code": "CS04103",
+"plate": "8กช8727",
+"name": "(A) Mazda Cx-5 2.0 SP (mnc) 2018(19) (O) (1.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-16",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/bdb0782b712e1a143a249c5d0f573074.jpeg"
+},
+{
+"code": "CS04102",
+"plate": "4ขท689",
+"name": "(A) Honda HRV 1.5 e:HEV RS 2023 (1.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-16",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/f829db1bdc464e74f4b83d415d683a26.jpeg"
+},
+{
+"code": "CS04094",
+"plate": "3ขถ630",
+"name": "(A)Honda City 1.0 5Dr RS Turbo ปี2022 (O) (1.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-15",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/9a039531c89ecc08b684024e767c6a4e.jpeg"
+},
+{
+"code": "CS04100",
+"plate": "4ขฬ3633",
+"name": "(B)Honda Jazz Gk 1.5RS ปี2019 (1.1) (12/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-12-14",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/5c41be9f7c7b547707993ea49b06283c.jpeg"
+},
+{
+"code": "CS04099",
+"plate": "5ขจ4453",
+"name": "(B)Nissan Almera 1.0EL Turbo ปี2023(24) (V) (2.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-14",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/9d8801af1249af596d3d216f9c200dd9.jpeg"
+},
+{
+"code": "CS04098",
+"plate": "5ขต732",
+"name": "(B)Nissan Almera 1.0EL Turbo ปี2024 (V) (2.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-14",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/fe865c35427a71d80fee561536f7bde3.jpeg"
+},
+{
+"code": "CS04097",
+"plate": "5ขญ4892",
+"name": "(B)Nissan Almera 1.0V Turbo ปี2023(24) (V) (2.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-14",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/9d0ddd1071bddda857e5306c20a933e1.jpeg"
+},
+{
+"code": "CS04095",
+"plate": "5ขข7821",
+"name": "(B)Nissan Almera 1.0VL Turbo ปี2023(24) (V) (2.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-14",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/dfbd5bee24b343d7616f0ceaf9e62b90.jpeg"
+},
+{
+"code": "CS04093",
+"plate": "กค4593",
+"name": "(A)Honda Hrv 1.5RS e:HEV ปี2023 (O) (1.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-14",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/8c6636af99ead01c1c7fbc132041be62.jpeg"
+},
+{
+"code": "CS04091",
+"plate": "กฉ4446",
+"name": "(B) Toyota Fortuner 2.8 TRD Sportivo Black Top 2WD 2019(20) (2.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-14",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/889312e91c31433b8a9295217a5adbcd.jpeg"
+},
+{
+"code": "CS04090",
+"plate": "8กอ4349",
+"name": "(B) Mazda 2 Sedan 1.3 High Connect 2019 (2.1) (12/69)",
+"stage": "reserve",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-13",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/da777dac48caba059a48ca396257fcf0.jpeg"
+},
+{
+"code": "CS04089",
+"plate": "ฮม1999",
+"name": "(B) Hyundai H-1 2.5 Deluxe (mnc) 2018 (2.2) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-12",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/a8317547bbd254cc142b8ca2dfb2ea7c.jpeg"
+},
+{
+"code": "CS04087",
+"plate": "8ขฎ6640",
+"name": "(A) Honda City 5Dr 1.5RS e:HEV ปี2021 (O) (1.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-12",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/f1ae41d55c617fc589808fbb7f9e7722.jpeg"
+},
+{
+"code": "CS04085",
+"plate": "8กฐ1117",
+"name": "(C) Mazda 2 1.3 Sport High Plus 2018(19) (2.1) (12/69)",
+"stage": "repair_done",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-11",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/ad8ed56b7dd5f60ac86a1210be0b260f.jpeg"
+},
+{
+"code": "CS04084",
+"plate": "5ขภ2490",
+"name": "(A)Honda Hrv 1.5RS e:HEV ปี2024 (T) (S) (O) (1.1) (12/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-12-11",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/4ee25810ab3b6dd38a35806411a3d067.jpeg"
+},
+{
+"code": "CS04083",
+"plate": "ขร6762",
+"name": "(B) Nissan Almera 1.0 Turbo VL 2020 (1.1) (12/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-12-10",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/6e06263f2720d56cde7db90e68af4c03.jpeg"
+},
+{
+"code": "CS04082",
+"plate": "2ขบ308",
+"name": "(A)Honda Civic Fe 1.5EL+ Turbo ปี2021(22)",
+"stage": "repair_done",
+"branch": "BK",
+"n": 1,
+"in": "2026-12-10",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/203ea295390fb7c71905de376af2d81b.jpeg"
+},
+{
+"code": "CS04081",
+"plate": "3กจ4485",
+"name": "(D) Toyota Innova 2.0 V 2013(14) (3.3) (12/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-12-09",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/79c4695056a81cd984e8e4feddaec748.jpeg"
+},
+{
+"code": "CS04079",
+"plate": "5ขฒ499",
+"name": "(A) Honda HRV 1.5 e:HEV E 2024 (O) (1.1) (12/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-12-08",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/593f70baa190fc81793a717a0b79ac09.jpeg"
+},
+{
+"code": "CS04078",
+"plate": "ฐอ589",
+"name": "(A) Honda HRV 1.5 e:HEV RS 2023(24) (O) (1.1) (12/69)",
+"stage": "repair_done",
+"branch": "BK",
+"n": 1,
+"in": "2026-12-08",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/4809fd0ca9a9d803f2d040375a8eff42.jpeg"
+},
+{
+"code": "CS04076",
+"plate": "4ขจ3738",
+"name": "(B)Honda Hrv 1.5RS e:HEV ปี2023 (O) (2.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-12-07",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/e26623eb014287eee6450e2dec26f4b8.jpeg"
+},
+{
+"code": "CS04075",
+"plate": "9กม4149",
+"name": "(D)Mitsubishi Xpander 1.5GT ปี2019(20) (T) (1.1) (12/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-12-06",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/481ab2f8633179fcfdf598ecaeae1be1.jpeg"
+},
+{
+"code": "CS04061",
+"plate": "5ขจ8227",
+"name": "(B)Honda Hrv 1.5EL e:HEV ปี2023(24) (T) (2.1) (12/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-12-01",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/018acb8a23901af03b925fdd9866d2a6.jpeg"
+},
+{
+"code": "CS04060",
+"plate": "3ขฎ2922",
+"name": "(A)Honda Civic FK 1.5RS Turbo ปี2021(22) (T) (1.1) (12/69)",
+"stage": "show",
+"branch": "BK",
+"n": 1,
+"in": "2026-12-01",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/6f8c78347b57611005d9e480f679c9bf.jpeg"
+},
+{
+"code": "CS04058",
+"plate": "9กบ572",
+"name": "(C) Toyota Corolla Altis 1.6 G 2021 (T) (1.1) (11/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-30",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/3c595042285e276ffa8d4fd1be97583b.jpeg"
+},
+{
+"code": "CS04056",
+"plate": "6ขฆ6897",
+"name": "(B)Honda Crv Gen6 2.0RS e:HEV ปี2023(25) (T) (S) (2.1) (11/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-30",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/a72f3cc4c9dda48ab7bd8abd760fa83e.jpeg"
+},
+{
+"code": "CS04043",
+"plate": "งย4850",
+"name": "(B) Isuzu Dmax Cab4 Hi-Lander 1.9 Ddi Z MT 2019 (T) (2.1) (11/69)",
+"stage": "reserve",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-25",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/db715baaa3a4d83f24c273e5929d443d.jpeg"
+},
+{
+"code": "CS04037",
+"plate": "4ขณ7985",
+"name": "(A)Mazda 3 2.0C Sport ปึ2023 (T) (1.1) (11/69)",
+"stage": "qc_release",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-22",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/79efe0c5b5897a7b4d7870e8f85f4de2.jpeg"
+},
+{
+"code": "CS04036",
+"plate": "9กฒ116",
+"name": "(A) Toyota Camry 2.0 G 2021 (T) (1.1) (11/69)",
+"stage": "sales_check",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-21",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/0cb7c6012e13d549e0e4f9566cfb1954.jpeg"
+},
+{
+"code": "CS04033",
+"plate": "8กฎ9143",
+"name": "(B) Nissan Sylphy 1.6 V 2018(19) (T) (V) (1.1) (11/69)",
+"stage": "reserve",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-20",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/ed46002e39ea5f32be4d8bf890b9a558.jpeg"
+},
+{
+"code": "CS04027-2",
+"plate": "4ขญ3417",
+"name": "(A)Honda Hrv 1.5RS e:HEV ปี2023 (T) (2.1) (11/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-19",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/3528dffb8494b66fe7963ddd66a5f970.jpeg"
+},
+{
+"code": "CS04027",
+"plate": "8กง606",
+"name": "(B) Mazda 2 Hatchback 1.3 High Connect 2018(19) (T) (2.1) (11/69)",
+"stage": "reserve",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-19",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/dba57fa2b279d45bc8a5c8dd45e75861.jpeg"
+},
+{
+"code": "CS04023",
+"plate": "จก1474",
+"name": "(C)Honda City Sedan 1.0V Turbo ปี2020 (T) (2.2) (11/69)",
+"stage": "qc_release",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-16",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/d6e8261a13f3c5f3921e7802e3810a73.jpeg"
+},
+{
+"code": "CS04014",
+"plate": "5กล9708",
+"name": "(B) Toyota Vios 1.5 E (e85) 2016 (T) (V) (2.1) (11/69)",
+"stage": "show",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-13",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/1465bb7a30e174f1a6b9ba29b3ab1402.jpeg"
+},
+{
+"code": "CS04000",
+"plate": "6กบ2669",
+"name": "(B) Honda Civic FC 1.5 Turbo RS 2017 (T) (2.1) (11/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-06",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/583ca470a7369e1777e88d56362182fb.jpeg"
+},
+{
+"code": "CS03998",
+"plate": "8ขฎ2278",
+"name": "(A) Honda HRV 1.5 e:HEV RS (MNC) 2025 (T) (1.1) (11/69)",
+"stage": "intake",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-05",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/a2fdc5a5127fb68f86252e1ec86c7219.jpeg"
+},
+{
+"code": "CS03997",
+"plate": "1ขค6516",
+"name": "(C) Nissan Almera 1.2 E 2019(20) (T) (V) (1.1) (11/69)",
+"stage": "show",
+"branch": "ON",
+"n": 1,
+"in": "2026-11-04",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/1140a84f5b3f77faf634d25be05a2310.jpeg"
+},
+{
+"code": "CS03995",
+"plate": "5ขธ8728",
+"name": "(B)Honda Civic FE 2.0EL+ e:HEV ปี2024 (T) (S) (1.1) (11/69)",
+"stage": "qc_release",
+"branch": "BK",
+"n": 1,
+"in": "2026-11-04",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/3987c6c33fd01a42d4072ab0e09793ea.jpeg"
+},
+{
+"code": "CS03977",
+"plate": "7กฉ3220",
+"name": "(D) Toyota Yaris Ativ MY17 1.2 E 2017(18) (T) (V) (2.2) (10/69)",
+"stage": "qc_release",
+"branch": "BK",
+"n": 1,
+"in": "2026-10-23",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/dc3c8c07ee8df9966c0640fe5027f792.jpeg"
+},
+{
+"code": "CS03970",
+"plate": "4กจ5192",
+"name": "(B) Mazda 3 Hatchback 2.0 E 2014(15) (T) (2.1) (10/69)",
+"stage": "qc_release",
+"branch": "BK",
+"n": 1,
+"in": "2026-10-19",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/ee14087a4d696f3f4d64279c0cea1f17.jpg"
+},
+{
+"code": "CS03965",
+"plate": "5ขจ4531",
+"name": "(B)Nissan Almera 1.0EL Turbo (MNC) ปี2023 (T) (V) (2.1) (10/69)",
+"stage": "show",
+"branch": "BK",
+"n": 1,
+"in": "2026-10-15",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/b0acdeace27761c5ecde66b193836582.jpg"
+},
+{
+"code": "CS03936",
+"plate": "กง2412",
+"name": "(A) Toyota Yaris Ativ 1.5 HEV GR Sport 2025(26) (T) (S) (1.1) (9/69)",
+"stage": "finance",
+"branch": "BK",
+"n": 1,
+"in": "2026-09-16",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/54856edb87bf7eebe61c2b9b94b51f73.jpeg"
+},
+{
+"code": "CS03935",
+"plate": "5ขส4849",
+"name": "(B)Honda HRV 1.5 e:HEV RS ปี2023(24) (T) (2.1) (09/69)",
+"stage": "repair",
+"branch": "ON",
+"n": 1,
+"in": "2026-09-15",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/aac69623fba50d64cdabc6d290f30a1d.jpeg"
+},
+{
+"code": "CS03933",
+"plate": "ฎช985",
+"name": "(B)Honda Hrv 1.8E (MNC) ปี2018 (T) (2.1) (09/69)",
+"stage": "reserve",
+"branch": "BK",
+"n": 1,
+"in": "2026-09-14",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/2ae42ecdf868d863d68cac28bb4ea6d5.jpeg"
+},
+{
+"code": "CS03898",
+"plate": "2ขภ6763",
+"name": "(A)Honda Civic FE 1.5EL Turbo ปี2021(22) (T) (1.1) (08/69)",
+"stage": "reserve",
+"branch": "BK",
+"n": 1,
+"in": "2026-08-30",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/552cfa82f8d1becae9373c855de37f6f.jpeg"
+},
+{
+"code": "CS04096",
+"plate": "5ขข7833",
+"name": "(A)Nissan Almera 1.0V Turbo ปี2023 (V) (2.1) (12/69)",
+"stage": "intake",
+"branch": "ON",
+"n": 1,
+"in": "2026-01-14",
+"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/c541d5772c7be5e44b58c65dc7477f8d.jpeg"
+}
+],
+"at": 1797475838655
+}
