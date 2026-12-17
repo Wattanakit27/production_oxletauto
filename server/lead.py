@@ -64,8 +64,8 @@ def read_env():
     return env
 
 
-def query_counts(ym):
-    """Returns (rows [(date_text, channel_key, from_plate_tab, n)], total_rows, minutes_since_last_sync)."""
+def pg():
+    """A read-only connection to the company database."""
     import pg8000.native
     env = read_env()
     if not env.get("PGPASSWORD"):
@@ -76,9 +76,15 @@ def query_counts(ym):
     con = pg8000.native.Connection(user=env.get("PGUSER"), password=env["PGPASSWORD"], host=env.get("PGHOST"),
                                    port=int(env.get("PGPORT") or 5432), database=env.get("PGDATABASE"),
                                    ssl_context=ctx, timeout=30)
+    con.run("SET default_transaction_read_only = on")
+    con.run("SET statement_timeout = 30000")
+    return con
+
+
+def query_counts(ym):
+    """Returns (rows [(date_text, channel_key, from_plate_tab, n)], total_rows, minutes_since_last_sync)."""
+    con = pg()
     try:
-        con.run("SET default_transaction_read_only = on")
-        con.run("SET statement_timeout = 30000")
         first = ym + "-01"
         rows = con.run(
             "with r as (select tab, tab_month, received_date, channel, lead_type, "

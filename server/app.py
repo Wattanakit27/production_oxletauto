@@ -674,6 +674,23 @@ def run_lead_pull():
     return res
 
 
+def run_photoq_pull():
+    """รถรอถ่ายรูป: reads the stock's photo counts from the company database (read-only)."""
+    try:
+        import photoq
+        msg = photoq.pull(set_doc)
+    except Exception as e:
+        msg = "ERROR %s: %s" % (type(e).__name__, e)
+    log_line("photo queue: " + msg)
+    return {"ok": msg.startswith("OK"), "msg": msg}
+
+
+@app.route("/api/photoq/pull", methods=["POST"])
+def api_photoq_pull():
+    need("editor")
+    return jsonify(run_photoq_pull())
+
+
 def backup_now():
     """One copy of the whole database per day in data/backups (kept 60 days)."""
     d = DATA / "backups"
@@ -705,6 +722,7 @@ def jobs():
             if os.environ.get("OXLET_LEAD_PULL", "1") == "1" and 8 <= now.hour <= 23 and slot != last_slot and now.minute % 30 < 5:
                 last_slot = slot
                 run_lead_pull()
+                run_photoq_pull()
         except Exception as e:
             log_line("job error: %s: %s" % (type(e).__name__, e))
         time.sleep(60)

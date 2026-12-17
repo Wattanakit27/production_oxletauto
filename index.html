@@ -535,6 +535,22 @@ body.present .plan table{font-size:14px}
 /* daily work log */
 .wl-nav{width:32px;height:32px;font-size:18px;line-height:1}
 .wl-form{padding:12px 14px;margin-bottom:12px;border-radius:var(--r)}
+/* รถรอถ่ายรูป */
+.pq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:16px}
+.pq-card{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:10px;border-radius:var(--r);align-items:start}
+.pq-card.on{opacity:.75}
+.pq-img{width:96px;height:72px;border-radius:8px;overflow:hidden;background:color-mix(in srgb,var(--muted) 18%,transparent)}
+.pq-img img{width:100%;height:100%;object-fit:cover;display:block}
+.pq-b{display:grid;gap:3px;min-width:0}
+.pq-plate{font-size:15px}
+.pq-name{font-size:12.5px;line-height:1.35;color:var(--label);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pq-meta{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:11.5px;color:var(--muted);align-items:center}
+.pq-chip{display:inline-block;padding:0 7px;border-radius:999px;font-size:11px;font-weight:600;background:color-mix(in srgb,var(--brand1) 16%,transparent)}
+.pq-chip.ok{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.pq-late{color:var(--bad);font-weight:600}
+.pq-tick{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-top:2px;cursor:pointer}
+.pq-tick input{width:17px;height:17px;accent-color:var(--ok)}
+.pq-n{display:inline-block;min-width:22px;padding:0 7px;border-radius:999px;font-size:13px;text-align:center;background:color-mix(in srgb,var(--brand1) 18%,transparent)}
 .wl-form .fl{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--label)}
 #wlCalBack{position:fixed;inset:0;z-index:60;background:color-mix(in srgb,var(--bg) 45%,rgba(20,10,45,.5));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px}
 .wlc{width:min(1020px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;border-radius:var(--r);border:1px solid var(--glass-edge);background:linear-gradient(var(--glass-strong),var(--glass-strong)),var(--bg);color:var(--fg);padding:14px;box-shadow:0 24px 70px var(--glass-shadow),inset 0 1px 0 var(--glass-hi);scrollbar-width:thin;scrollbar-color:var(--field-border) transparent;animation:rise .35s var(--spring) both}
@@ -896,6 +912,7 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
     <button class="tab" role="tab" data-tab="clips" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>ปฏิทินคลิป</span></button>
     <button class="tab" role="tab" data-tab="lives" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg><span>ตารางไลฟ์</span></button>
     <button class="tab" role="tab" data-tab="work" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L6.8 5M3.5 12l1.2 1.2L6.8 11M3.5 18l1.2 1.2L6.8 17"/></svg><span>งานวันนี้</span></button>
+    <button class="tab" role="tab" data-tab="photo" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>รถรอถ่ายรูป</span></button>
   </nav>
 
   <section id="calView">
@@ -939,6 +956,7 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
   <section id="leadView" hidden></section>
   <section id="inboxView" hidden></section>
   <section id="workView" hidden></section>
+  <section id="photoView" hidden></section>
 </div>
 
 <div class="scrim" id="scrim" hidden></div>
@@ -1076,11 +1094,12 @@ const inMonth = s => { const d = fromIso(s); return d && d.getFullYear() === S.y
 function render(anim){
   if(SEL.el && !SEL.el.isConnected) selClose();
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === S.tab)));
-  $("calView").hidden = S.tab === "lead" || S.tab === "inbox" || S.tab === "work"; $("leadView").hidden = S.tab !== "lead"; $("inboxView").hidden = S.tab !== "inbox"; $("workView").hidden = S.tab !== "work";
+  $("calView").hidden = S.tab === "lead" || S.tab === "inbox" || S.tab === "work" || S.tab === "photo"; $("photoView").hidden = S.tab !== "photo"; $("leadView").hidden = S.tab !== "lead"; $("inboxView").hidden = S.tab !== "inbox"; $("workView").hidden = S.tab !== "work";
   $("fab").hidden = !canWrite || !(S.tab === "clips" || S.tab === "lives");
   $("fab").setAttribute("aria-label", S.tab === "lives" ? "เพิ่มไลฟ์" : "เพิ่มคลิป");
   if(S.tab === "lead"){ renderLead(); return; }
   if(S.tab === "work"){ renderWork(); return; }
+  if(S.tab === "photo"){ renderPhoto(); return; }
   if(S.tab === "inbox"){
     /* อย่าวาดตารางใหม่ระหว่างที่แอดมินกำลังพิมพ์ ไม่งั้นตัวเลขที่พิมพ์ค้างจะหาย */
     if(document.activeElement && document.activeElement.classList.contains("inb")){ inboxDirty = true; return; }
@@ -1320,6 +1339,50 @@ function wlFormRestore(st){
   const t = f.querySelector('[name="text"]'); if(t && st.clip) t.dataset.clip = st.clip;
   const dn = f.querySelector('[name="done"]'), po = f.querySelector('[name="posted"]'); if(dn) dn.checked = st.done; if(po) po.checked = st.posted;
 }
+/* ---- รถรอถ่ายรูป: รถในสต็อกที่ใน autosoft ยังมีรูปน้อยกว่า 4 รูป (ยังไม่ได้ถ่ายหน้าแบ็คดรอป)
+   เซิร์ฟเวอร์ดึงจากฐานข้อมูลบริษัททุก 30 นาที 08:00–23:30 เก็บใน cache/photoq · รูปขึ้น autosoft แล้วคันนั้นหายไปเอง
+   ติ๊ก "ถ่ายแล้ว" เก็บใน photoshot/<รหัสรถ> (ผู้ใช้สั่ง 17 ธ.ค. 69) */
+let photoQ = null, photoShot = {};
+const PQ_STAGE = {intake:"รถเข้าใหม่", repair:"ซ่อม", repair_done:"ซ่อมเสร็จ", wash:"ล้าง", qc_release:"QC", sales_check:"เซลล์เช็ก", show:"ขึ้นโชว์", reserve:"จองแล้ว", finance:"ไฟแนนซ์", transport_check:"เช็กขนส่ง"};
+const PQ_BRANCH = {BK:"บ้านเก่า", ON:"อ่อนนุช"};
+function renderPhoto(){
+  const box = $("photoView");
+  if(!photoQ || !Array.isArray(photoQ.cars)){ box.innerHTML = `<p class="note">ยังไม่มีรายการรถรอถ่ายรูป ระบบดึงอัตโนมัติทุก 30 นาที (08:00–23:30)${canWrite ? ` <button class="btn" data-pqpull>ดึงตอนนี้</button>` : ""}</p>`; return; }
+  const today = iso(new Date()), days = d => d && d <= today ? Math.round((fromIso(today) - fromIso(d)) / 864e5) : null;
+  const q = (S.pq || "").trim().toLowerCase(), br = S.pqb || "";
+  const all = photoQ.cars.filter(c => (!br || c.branch === br) && (!q || (c.plate + " " + c.name).toLowerCase().includes(q)));
+  const wait = all.filter(c => !(photoShot[c.code] && photoShot[c.code].shot)), done = all.filter(c => photoShot[c.code] && photoShot[c.code].shot);
+  const card = c => { const d = days(c.in), sh = photoShot[c.code], on = !!(sh && sh.shot);
+    return `<div class="pq-card glass${on ? " on" : ""}">
+      <div class="pq-img">${c.thumb ? `<img src="${esc(c.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</div>
+      <div class="pq-b"><b class="pq-plate">${esc(c.plate || "-")}</b><span class="pq-name">${esc(c.name.replace(/^\([A-D]\)\s*/, ""))}</span>
+        <span class="pq-meta"><span class="pq-chip">${esc(PQ_STAGE[c.stage] || c.stage)}</span>${c.branch ? `<span class="pq-chip">${esc(PQ_BRANCH[c.branch] || c.branch)}</span>` : ""}<span>เข้า ${c.in ? fmt(c.in) : "-"}${d !== null ? ` · <span class="${d >= 3 && !on ? "pq-late" : ""}">รอ ${d} วัน</span>` : ""}</span><span>รูปใน autosoft ${c.n}</span></span>
+        ${canWrite ? `<label class="pq-tick"><input type="checkbox" data-pqshot="${esc(c.code)}"${on ? " checked" : ""}> ถ่ายแล้ว</label>` : (on ? `<span class="pq-chip ok">ถ่ายแล้ว</span>` : "")}
+        ${on && sh.at ? `<span class="pq-meta">ติ๊กเมื่อ ${esc(new Date(sh.at).toLocaleString("th-TH", {dateStyle:"short", timeStyle:"short"}))} · รอรูปขึ้น autosoft</span>` : ""}</div></div>`; };
+  box.innerHTML = `
+    <div class="controls glass" style="position:static"><div class="row">
+      <input class="pl-f" id="pqSearch" placeholder="ค้นทะเบียน / รุ่น" value="${esc(S.pq || "")}" style="max-width:220px">
+      <button class="chip" data-pqb=""${br ? "" : ' aria-pressed="true"'}>ทุกสาขา</button><button class="chip" data-pqb="BK"${br === "BK" ? ' aria-pressed="true"' : ""}>บ้านเก่า</button><button class="chip" data-pqb="ON"${br === "ON" ? ' aria-pressed="true"' : ""}>อ่อนนุช</button>
+      ${canWrite ? `<button class="btn" data-pqpull style="margin-left:auto">ดึงใหม่ตอนนี้</button>` : ""}</div>
+      <p class="note" style="margin:0">รถในสต็อกที่ autosoft ยังมีรูปไม่ถึง 4 รูป (ยังไม่ได้ถ่ายหน้าแบ็คดรอป) · อัปเดตอัตโนมัติทุก 30 นาที ล่าสุด ${photoQ.at ? esc(new Date(photoQ.at).toLocaleString("th-TH", {dateStyle:"medium", timeStyle:"short"})) : "-"} · พอรูปขึ้น autosoft แล้ว คันนั้นจะหายจากหน้านี้เอง</p></div>
+    <h2 class="sec">รอถ่าย <span class="pq-n">${wait.length}</span></h2>
+    ${wait.length ? `<div class="pq-grid">${wait.map(card).join("")}</div>` : `<p class="note">ไม่มีรถรอถ่าย</p>`}
+    <h2 class="sec">ถ่ายแล้ว รอรูปขึ้น autosoft <span class="pq-n">${done.length}</span></h2>
+    ${done.length ? `<div class="pq-grid">${done.map(card).join("")}</div>` : `<p class="note">-</p>`}`;
+}
+document.addEventListener("change", async e => { const t = e.target; if(!t.dataset || !t.dataset.pqshot) return;
+  if(!db || !canWrite) return toast("ไม่มีสิทธิ์แก้ไข");
+  const id = t.dataset.pqshot, on = t.checked, prev = photoShot[id];
+  photoShot[id] = {shot:on, at:Date.now(), by:myId}; render();
+  try{ await withRetry(() => db.collection("photoshot").doc(id).set(photoShot[id])); }
+  catch(err){ if(prev) photoShot[id] = prev; else delete photoShot[id]; render(); toast(dbErr(err)); } });
+document.addEventListener("input", e => { if(e.target.id !== "pqSearch") return; S.pq = e.target.value; const p = e.target.selectionStart; render(); const n = $("pqSearch"); if(n){ n.focus(); n.setSelectionRange(p, p); } });
+document.addEventListener("click", async e => { const b = e.target.closest && e.target.closest("[data-pqb],[data-pqpull]"); if(!b) return;
+  if(b.hasAttribute("data-pqb")){ S.pqb = b.dataset.pqb; render(); return; }
+  b.disabled = true; b.textContent = "กำลังดึง…";
+  try{ const j = await psApi("/api/photoq/pull", {}); toast(j && j.ok ? "อัปเดตรายการรถแล้ว" : "ดึงไม่สำเร็จ: " + ((j && j.msg) || "")); }
+  catch(err){ toast("ดึงไม่สำเร็จ: " + err.message); }
+  finally{ b.disabled = false; b.textContent = "ดึงใหม่ตอนนี้"; } });
 function renderWork(force){
   const box = $("workView");
   if(!S.wd) S.wd = iso(new Date());
@@ -3059,6 +3122,8 @@ fetch("data.json").then(r => r.json()).then(d => { if(!leadRaw){ leadRaw = d.lea
   db.doc("sync/state").onSnapshot(s => { if(s.exists){ sync.state = s.data(); if(!sync.busy && !sync.err) sync.msg = ""; paintSync(); } }, () => {});
   db.doc("cache/lead").onSnapshot(applyLeadCache, () => {});
   db.collection("leadmonths").onSnapshot(applyLeadMonths, () => {});
+  db.doc("cache/photoq").onSnapshot(s => { photoQ = s.exists ? s.data() : null; if(S.tab === "photo") render(); }, () => {});
+  db.collection("photoshot").onSnapshot(s => { photoShot = {}; for(const d of s.docs) photoShot[d.id] = d.data(); if(S.tab === "photo") render(); }, () => {});
   maybeCacheLead();
   db.collection("inbox").onSnapshot(s => {
     const m = {}; for(const d of s.docs) m[d.id] = {...d.data()};

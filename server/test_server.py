@@ -286,5 +286,15 @@ _g = app.gone_clips()
 app.set_doc("clips", "m1299-1", {"ch": "A", "type": "ขาย"})
 ck("deleted clip: remembered as gone, a kept clip is not, and it is no longer gone once it exists again",
    "m1299-1" in _g and "m1299-2" not in _g and "m1299-1" not in app.gone_clips())
+# รถรอถ่ายรูป: few photos = still waiting; plate-for-sale rows, sold cars and shot cars are left out
+import photoq
+_pq = photoq.rows_to_cars([
+    ("C1", "1กก1", "(A) Honda HRV", "intake", "BK", 1, "2026-12-16", [{"thumb": "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/a.jpeg"}]),
+    ("C2", "2กก2", "(B) Almera", "show", "ON", 15, "2026-12-10", None),
+    ("C3", "3กก3", "ทะเบียนเทพ 3กก3", "intake", "BK", 0, "2026-12-15", None),
+    ("C4", "4กก4", "(C) City", "sold", "BK", 1, "2026-12-01", None),
+    ("C5", "5กก5", "(D) Jazz", "repair", "ON", None, "2026-12-12", '[{"thumb": "http://evil/x.jpg"}]')])
+ck("photo queue: cars with under 4 photos, newest first, only autosoft thumbs",
+   [c["code"] for c in _pq] == ["C1", "C5"] and _pq[0]["thumb"].endswith("a.jpeg") and _pq[1]["thumb"] == "" and _pq[1]["n"] == 0)
 print("\n%d checks, %s" % (len(results), "all passed" if ok else "%d FAILED" % results.count(False)))
 raise SystemExit(0 if ok else 1)
