@@ -78,6 +78,8 @@ def push(repo):
     from pathlib import Path
     root = Path(repo)
     git = lambda *a: subprocess.run(["git", "-C", str(root)] + list(a), check=True, capture_output=True, text=True).stdout
+    git("reset", "-q")                                  # a run that stopped halfway may have left the file staged
+    git("checkout", "-q", "--", "plans")
     git("pull", "-q", "--rebase")
     cars = query()
     f = root / "plans" / "photoq.json"
