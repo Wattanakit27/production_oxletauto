@@ -722,7 +722,8 @@ def jobs():
             if os.environ.get("OXLET_LEAD_PULL", "1") == "1" and 8 <= now.hour <= 23 and slot != last_slot and now.minute % 30 < 5:
                 last_slot = slot
                 run_lead_pull()
-                run_photoq_pull()
+                if os.environ.get("OXLET_PHOTOQ_DB") == "1":   # production's account can't read cars_car: the office PC pushes plans/photoq.json instead
+                    run_photoq_pull()
         except Exception as e:
             log_line("job error: %s: %s" % (type(e).__name__, e))
         time.sleep(60)

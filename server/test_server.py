@@ -296,5 +296,15 @@ _pq = photoq.rows_to_cars([
     ("C5", "5กก5", "(D) Jazz", "repair", "ON", None, "2026-12-12", '[{"thumb": "http://evil/x.jpg"}]')])
 ck("photo queue: cars with under 4 photos, newest first, only autosoft thumbs",
    [c["code"] for c in _pq] == ["C1", "C5"] and _pq[0]["thumb"].endswith("a.jpeg") and _pq[1]["thumb"] == "" and _pq[1]["n"] == 0)
+_pf = photoq.clean_file({"cars": _pq, "at": 5})
+_bad = lambda j: (lambda: photoq.clean_file(j))
+def _raises(f):
+    try:
+        f(); return False
+    except ValueError:
+        return True
+ck("photo queue file from the office PC: kept as is, a foreign picture link or a missing code is refused",
+   _pf["cars"] == _pq and _pf["at"] == 5 and _pf["src"] == "pc" and _raises(_bad({"cars": [{"code": "X", "thumb": "http://evil/x"}]}))
+   and _raises(_bad({"cars": [{"plate": "1"}]})) and _raises(_bad({"cars": "x"})))
 print("\n%d checks, %s" % (len(results), "all passed" if ok else "%d FAILED" % results.count(False)))
 raise SystemExit(0 if ok else 1)

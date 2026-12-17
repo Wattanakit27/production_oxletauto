@@ -59,6 +59,8 @@ main() {
   if git diff --name-only "$old" "$new" | grep -qx 'server/requirements.txt'; then
     "$DIR/.venv/bin/pip" install -q -r server/requirements.txt >>"$LOG" 2>&1 || { log "pip ไม่สำเร็จ — ไม่ restart"; return 1; }
   fi
+  # เปลี่ยนแค่ในโฟลเดอร์ plans/ (เช่น รายการรถรอถ่ายรูปที่คอมสำนักงานส่งทุก 30 นาที) = ไม่ต้อง restart · import_plans รอบถัดไปนำเข้าเอง
+  if ! git diff --name-only "$old" "$new" | grep -qv '^plans/'; then log "อัปเดตแค่ plans/ ${new:0:7} — ไม่ restart"; return 0; fi
   systemctl restart "$SVC" >>"$LOG" 2>&1 || { log "restart ไม่สำเร็จ"; return 1; }
   sleep 4
   if systemctl is-active --quiet "$SVC"; then log "deploy ${new:0:7} สำเร็จ"; else log "restart แล้ว $SVC ไม่ขึ้น — journalctl -u $SVC -n 50"; return 1; fi

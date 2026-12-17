@@ -35,7 +35,7 @@ def rows_to_cars(rows):
     return out
 
 
-def pull(set_doc):
+def query():
     import lead
     con = lead.pg()
     try:
@@ -44,6 +44,66 @@ def pull(set_doc):
             "cast(cast(date_in as date) as text), extra->'image_urls' from cars_car where deleted_at is null")
     finally:
         con.close()
-    cars = rows_to_cars(rows)
-    set_doc("cache", "photoq", {"cars": cars, "at": int(time.time() * 1000)})
+    return rows_to_cars(rows)
+
+
+def pull(set_doc):
+    """On a server whose database account may read cars_car (not the production one: there this PC pushes the list)."""
+    cars = query()
+    set_doc("cache", "photoq", {"cars": cars, "at": int(time.time() * 1000), "src": "db"})
     return "OK %d cars wait for photos" % len(cars)
+
+
+def clean_file(j):
+    """plans/photoq.json pushed by the office PC -> the cache document, checked like any other upload."""
+    cars = j.get("cars") if isinstance(j, dict) else None
+    if not isinstance(cars, list) or len(cars) > 500:
+        raise ValueError("bad photo queue")
+    out = []
+    for c in cars:
+        if not isinstance(c, dict):
+            raise ValueError("bad photo queue row")
+        row = {k: str(c.get(k) or "")[:n] for k, n in (("code", 20), ("plate", 20), ("name", 120), ("stage", 20), ("branch", 10), ("in", 10), ("thumb", 200))}
+        if not row["code"] or (row["thumb"] and not row["thumb"].startswith("https://www.autosoftware.co.th/")):
+            raise ValueError("bad photo queue row")
+        row["n"] = int(c.get("n") or 0) if str(c.get("n") or 0).isdigit() else 0
+        out.append(row)
+    return {"cars": out, "at": int(j.get("at") or 0) if str(j.get("at") or 0).isdigit() else 0, "src": "pc"}
+
+
+def push(repo):
+    """Run on the office PC (Task Scheduler, 09:00 and 16:00): read the stock, write plans/photoq.json in a clone of the
+    repository and push it only when the list changed. The server imports plans/ within a minute, without a restart."""
+    import subprocess
+    from pathlib import Path
+    root = Path(repo)
+    git = lambda *a: subprocess.run(["git", "-C", str(root)] + list(a), check=True, capture_output=True, text=True).stdout
+    git("pull", "-q", "--rebase")
+    cars = query()
+    f = root / "plans" / "photoq.json"
+    old = None
+    if f.exists():
+        try:
+            old = json.loads(f.read_text(encoding="utf-8")).get("cars")
+        except ValueError:
+            pass
+    if old == cars:
+        return "SAME %d cars, nothing pushed" % len(cars)
+    f.write_text(json.dumps({"cars": cars, "at": int(time.time() * 1000)}, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
+    git("add", "plans/photoq.json")
+    git("commit", "-q", "-m", "รถรอถ่ายรูป: %d คัน (อัปเดตอัตโนมัติจากคอมสำนักงาน)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" % len(cars))
+    git("push", "-q")
+    return "PUSHED %d cars" % len(cars)
+
+
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == "push":
+        stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+        try:
+            msg = push(sys.argv[2])
+        except Exception as e:
+            msg = "ERROR %s: %s" % (type(e).__name__, str(e)[:300])
+        print(stamp, msg)
+    else:
+        print("usage: python photoq.py push <clone of the repository>")

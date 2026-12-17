@@ -1347,7 +1347,7 @@ const PQ_STAGE = {intake:"รถเข้าใหม่", repair:"ซ่อม"
 const PQ_BRANCH = {BK:"บ้านเก่า", ON:"อ่อนนุช"};
 function renderPhoto(){
   const box = $("photoView");
-  if(!photoQ || !Array.isArray(photoQ.cars)){ box.innerHTML = `<p class="note">ยังไม่มีรายการรถรอถ่ายรูป ระบบดึงอัตโนมัติทุก 30 นาที (08:00–23:30)${canWrite ? ` <button class="btn" data-pqpull>ดึงตอนนี้</button>` : ""}</p>`; return; }
+  if(!photoQ || !Array.isArray(photoQ.cars)){ box.innerHTML = `<p class="note">ยังไม่มีรายการรถรอถ่ายรูป คอมสำนักงานส่งรายการขึ้นอัตโนมัติวันละ 2 รอบ 09:00 และ 16:00</p>`; return; }
   const today = iso(new Date()), days = d => d && d <= today ? Math.round((fromIso(today) - fromIso(d)) / 864e5) : null;
   const q = (S.pq || "").trim().toLowerCase(), br = S.pqb || "";
   const all = photoQ.cars.filter(c => (!br || c.branch === br) && (!q || (c.plate + " " + c.name).toLowerCase().includes(q)));
@@ -1363,8 +1363,8 @@ function renderPhoto(){
     <div class="controls glass" style="position:static"><div class="row">
       <input class="pl-f" id="pqSearch" placeholder="ค้นทะเบียน / รุ่น" value="${esc(S.pq || "")}" style="max-width:220px">
       <button class="chip" data-pqb=""${br ? "" : ' aria-pressed="true"'}>ทุกสาขา</button><button class="chip" data-pqb="BK"${br === "BK" ? ' aria-pressed="true"' : ""}>บ้านเก่า</button><button class="chip" data-pqb="ON"${br === "ON" ? ' aria-pressed="true"' : ""}>อ่อนนุช</button>
-      ${canWrite ? `<button class="btn" data-pqpull style="margin-left:auto">ดึงใหม่ตอนนี้</button>` : ""}</div>
-      <p class="note" style="margin:0">รถในสต็อกที่ autosoft ยังมีรูปไม่ถึง 4 รูป (ยังไม่ได้ถ่ายหน้าแบ็คดรอป) · อัปเดตอัตโนมัติทุก 30 นาที ล่าสุด ${photoQ.at ? esc(new Date(photoQ.at).toLocaleString("th-TH", {dateStyle:"medium", timeStyle:"short"})) : "-"} · พอรูปขึ้น autosoft แล้ว คันนั้นจะหายจากหน้านี้เอง</p></div>
+</div>
+      <p class="note" style="margin:0">รถในสต็อกที่ autosoft ยังมีรูปไม่ถึง 4 รูป (ยังไม่ได้ถ่ายหน้าแบ็คดรอป) · คอมสำนักงานเช็กวันละ 2 รอบ 09:00 และ 16:00 · รายการเปลี่ยนล่าสุด ${photoQ.at ? esc(new Date(photoQ.at).toLocaleString("th-TH", {dateStyle:"medium", timeStyle:"short"})) : "-"} · พอรูปขึ้น autosoft แล้ว คันนั้นจะหายจากหน้านี้เอง</p></div>
     <h2 class="sec">รอถ่าย <span class="pq-n">${wait.length}</span></h2>
     ${wait.length ? `<div class="pq-grid">${wait.map(card).join("")}</div>` : `<p class="note">ไม่มีรถรอถ่าย</p>`}
     <h2 class="sec">ถ่ายแล้ว รอรูปขึ้น autosoft <span class="pq-n">${done.length}</span></h2>
