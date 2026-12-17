@@ -6,7 +6,11 @@ it drops off this list by itself once its photos are up. Read-only; stored in ca
 """
 import datetime
 import json
+import re
 import time
+from pathlib import Path
+
+PLANS_FILE = Path(__file__).resolve().parent.parent / "plans" / "photoq.json"   # the PC's autosoft check comes in here
 
 PHOTO_MIN = 4                     # a car with fewer photos than this still waits for its backdrop shoot
 SKIP_STAGES = ("sold", "closing", "release")       # gone, or being handed over to the buyer
@@ -20,7 +24,9 @@ def rows_to_cars(rows):
         name = (name or "").strip()
         if not name.startswith("(") or stage in SKIP_STAGES or (n or 0) >= PHOTO_MIN:
             continue
-        if isinstance(urls, str):
+        if isinstance(urls, str) and urls.startswith("https://"):
+            urls = [{"thumb": urls}]                        # oxletcal_photo_queue() gives the thumbnail url itself
+        elif isinstance(urls, str):
             try:
                 urls = json.loads(urls)
             except ValueError:
@@ -30,9 +36,33 @@ def rows_to_cars(rows):
             t = str(urls[0].get("thumb") or "")
             thumb = t if t.startswith("https://www.autosoftware.co.th/") else ""
         out.append({"code": str(code or ""), "plate": str(plate or ""), "name": name[:120], "stage": str(stage or ""),
-                    "branch": str(branch or "")[:40], "n": int(n or 0), "in": str(date_in or "")[:10], "thumb": thumb})
+                    "branch": str(branch or "")[:40], "n": int(n or 0), "in": _day(date_in), "thumb": thumb})
     out.sort(key=lambda c: (c["in"], c["code"]), reverse=True)
     return out
+
+
+def _day(v):
+    """A date as YYYY-MM-DD: a date, an ISO text, or d/m/yyyy (Buddhist year allowed)."""
+    if isinstance(v, (datetime.date, datetime.datetime)):
+        return v.isoformat()[:10]
+    t = str(v or "").strip()
+    m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{4})", t)
+    if m:
+        y = int(m.group(3))
+        return "%04d-%02d-%02d" % (y - 543 if y > 2400 else y, int(m.group(2)), int(m.group(1)))
+    return t[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", t) else ""
+
+
+def query_server():
+    """On the production server: the read-only function SaleForce made for this (17 Dec 2026). Its account may not
+    read cars_car itself."""
+    import lead
+    con = lead.pg()
+    try:
+        rows = con.run("select code, plate, name, stage, branch, image_count, date_in, thumb from public.oxletcal_photo_queue()")
+    finally:
+        con.close()
+    return rows_to_cars(rows)
 
 
 def query():
@@ -69,9 +99,16 @@ def apply_autosoft(cars, snap, now_ms=None):
     return out
 
 
-def pull(set_doc):
-    """On a server whose database account may read cars_car (not the production one: there this PC pushes the list)."""
-    cars = query()
+def read_snap(path=None):
+    try:
+        return json.loads(Path(path or PLANS_FILE).read_text(encoding="utf-8-sig")).get("autosoft")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def pull(set_doc, path=None):
+    """Server job (every 30 min): the database list, with the latest autosoft check (plans/photoq.json) on top."""
+    cars = apply_autosoft(query_server(), read_snap(path))
     set_doc("cache", "photoq", {"cars": cars, "at": int(time.time() * 1000), "src": "db"})
     return "OK %d cars wait for photos" % len(cars)
 

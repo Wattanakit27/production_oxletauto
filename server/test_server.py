@@ -278,7 +278,6 @@ repP, totP = lead.build_rows(cnt, prev11, datetime.date(2026, 12, 2))
 ck("lead table: plate column is the database count, not the stored 9", repP[0][11] == "3" and repP[0][28] == "6"
    and lead.check(repP, datetime.date(2026, 12, 2)) == "")
 
-ok = all(results)
 # a clip the team deleted must not come back when the plan file changes (feedback 16 ธ.ค. 69)
 app.set_doc("clips", "m1299-1", {"ch": "A", "type": "ขาย"}); app.set_doc("clips", "m1299-2", {"ch": "A", "type": "ขาย"})
 app.delete_doc("clips", "m1299-1")
@@ -309,6 +308,22 @@ ck("photo queue file from the office PC: kept as is, a foreign picture link or a
 _c3 = lambda: [{"code": k, "plate": "p" + k, "name": "(A) x", "stage": "intake", "branch": "BK", "n": 1, "in": "2026-12-1" + k, "thumb": ""} for k in "123"]
 _sn = {"at": int(__import__("time").time() * 1000), "n": {"p1": 12}, "stock": ["p1", "p2", "p4"], "extra": [{"code": "4", "plate": "p4", "name": "(A) n", "stage": "intake", "branch": "", "n": 1, "in": "", "thumb": ""}]}
 ck("photo queue: a fresh autosoft check drops cars with photos up or out of stock and adds cars the database lacks; an old one is ignored",
-   [c["plate"] for c in photoq.apply_autosoft(_c3(), _sn)] == ["p2", "p4"] and [c["plate"] for c in photoq.apply_autosoft(_c3(), dict(_sn, at=1))] == ["p3", "p2", "p1"])
+   [c["plate"] for c in photoq.apply_autosoft(_c3(), _sn)] == ["p2", "p4"] and [c["plate"] for c in photoq.apply_autosoft(_c3(), dict(_sn, at=1))] == ["p1", "p2", "p3"])
+import datetime as _dt
+_fr = photoq.rows_to_cars([("C9", "9กก9", "(A) Jazz", "intake", "BK", 1, _dt.date(2026, 12, 15), "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/z.jpeg"),
+                           ("C8", "8กก8", "(A) City", "intake", "ON", 0, "15/12/2569", None)])
+ck("photo queue: rows from oxletcal_photo_queue() (thumb url, date or Thai date) read right",
+   _fr[0]["thumb"].endswith("z.jpeg") and _fr[0]["in"] == "2026-12-15" and _fr[1]["in"] == "2026-12-15" and _fr[1]["thumb"] == "")
+import tempfile as _tf
+from pathlib import Path as _P
+_pf2 = _P(_tf.mkdtemp()) / "photoq.json"
+_pf2.write_text(_json.dumps({"cars": [], "autosoft": _sn}), encoding="utf-8")
+_qs, photoq.query_server = photoq.query_server, lambda: _c3()
+_got = {}
+photoq.pull(lambda col, i, d: _got.update({col + "/" + i: d}), _pf2)
+photoq.query_server = _qs
+ck("photo queue server job: database list with the autosoft check from plans/photoq.json on top",
+   [c["plate"] for c in _got["cache/photoq"]["cars"]] == ["p2", "p4"] and _got["cache/photoq"]["src"] == "db")
+ok = all(results)
 print("\n%d checks, %s" % (len(results), "all passed" if ok else "%d FAILED" % results.count(False)))
 raise SystemExit(0 if ok else 1)

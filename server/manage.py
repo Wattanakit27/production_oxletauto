@@ -147,9 +147,12 @@ def import_plans(folder):
             j = json.loads(raw.decode("utf-8-sig"))
             if f.name == "photoq.json":
                 import photoq
-                doc = photoq.clean_file(j)
-                app.set_doc("cache", "photoq", doc)
-                print("photoq.json: %d cars wait for photos" % len(doc["cars"]))
+                doc = photoq.clean_file(j)                 # checked first, so a bad file is refused either way
+                try:                                       # a new autosoft check: rebuild from the database with it on top
+                    print("photoq.json: " + photoq.pull(app.set_doc, f))
+                except Exception as e:                     # database not reachable: the file's own list
+                    app.set_doc("cache", "photoq", doc)
+                    print("photoq.json: %d cars wait for photos (database not read: %s)" % (len(doc["cars"]), type(e).__name__))
             elif f.name == "car-photos.json":
                 photos = j.get("photos") if isinstance(j, dict) else None
                 if not isinstance(photos, dict) or j.get("base") != PHOTO_BASE:
