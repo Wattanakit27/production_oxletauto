@@ -47,6 +47,28 @@ def query():
     return rows_to_cars(rows)
 
 
+SNAP_DAYS = 3                     # an autosoft check (photo counts read while the user is logged in) counts for 3 days
+
+
+def apply_autosoft(cars, snap, now_ms=None):
+    """The company database copies autosoft only about once a night. A fresher check read from autosoft itself
+    (snap = {"at", "n": {plate: photos}, "stock": [plates in autosoft's stock list], "extra": [cars not yet in the
+    database]}) wins while it is under SNAP_DAYS old: cars whose photos are up or that left the stock drop off,
+    and new cars the database has not seen yet are added."""
+    now_ms = now_ms or int(time.time() * 1000)
+    if not isinstance(snap, dict) or now_ms - int(snap.get("at") or 0) > SNAP_DAYS * 864e5:
+        return cars
+    n, stock = snap.get("n") or {}, set(snap.get("stock") or [])
+    out = [c for c in cars if (not stock or c["plate"] in stock) and int(n.get(c["plate"], c["n"])) < PHOTO_MIN]
+    for c in out:
+        if c["plate"] in n:
+            c["n"] = int(n[c["plate"]])
+    have = {c["plate"] for c in out} | {c["plate"] for c in cars}
+    out += [dict(x) for x in snap.get("extra") or [] if isinstance(x, dict) and x.get("plate") not in have and int(x.get("n") or 0) < PHOTO_MIN]
+    out.sort(key=lambda c: (c["in"], c["code"]), reverse=True)
+    return out
+
+
 def pull(set_doc):
     """On a server whose database account may read cars_car (not the production one: there this PC pushes the list)."""
     cars = query()
@@ -81,17 +103,21 @@ def push(repo):
     git("reset", "-q")                                  # a run that stopped halfway may have left the file staged
     git("checkout", "-q", "--", "plans")
     git("pull", "-q", "--rebase")
-    cars = query()
     f = root / "plans" / "photoq.json"
-    old = None
+    old, snap = None, None
     if f.exists():
         try:
-            old = json.loads(f.read_text(encoding="utf-8")).get("cars")
+            prev = json.loads(f.read_text(encoding="utf-8"))
+            old, snap = prev.get("cars"), prev.get("autosoft")
         except ValueError:
             pass
+    cars = apply_autosoft(query(), snap)
     if old == cars:
         return "SAME %d cars, nothing pushed" % len(cars)
-    f.write_text(json.dumps({"cars": cars, "at": int(time.time() * 1000)}, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
+    body = {"cars": cars, "at": int(time.time() * 1000)}
+    if snap and int(snap.get("at") or 0) > time.time() * 1000 - SNAP_DAYS * 864e5:
+        body["autosoft"] = snap
+    f.write_text(json.dumps(body, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
     git("add", "plans/photoq.json")
     git("commit", "-q", "-m", "รถรอถ่ายรูป: %d คัน (อัปเดตอัตโนมัติจากคอมสำนักงาน)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" % len(cars))
     git("push", "-q")

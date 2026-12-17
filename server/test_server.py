@@ -306,5 +306,9 @@ def _raises(f):
 ck("photo queue file from the office PC: kept as is, a foreign picture link or a missing code is refused",
    _pf["cars"] == _pq and _pf["at"] == 5 and _pf["src"] == "pc" and _raises(_bad({"cars": [{"code": "X", "thumb": "http://evil/x"}]}))
    and _raises(_bad({"cars": [{"plate": "1"}]})) and _raises(_bad({"cars": "x"})))
+_c3 = lambda: [{"code": k, "plate": "p" + k, "name": "(A) x", "stage": "intake", "branch": "BK", "n": 1, "in": "2026-12-1" + k, "thumb": ""} for k in "123"]
+_sn = {"at": int(__import__("time").time() * 1000), "n": {"p1": 12}, "stock": ["p1", "p2", "p4"], "extra": [{"code": "4", "plate": "p4", "name": "(A) n", "stage": "intake", "branch": "", "n": 1, "in": "", "thumb": ""}]}
+ck("photo queue: a fresh autosoft check drops cars with photos up or out of stock and adds cars the database lacks; an old one is ignored",
+   [c["plate"] for c in photoq.apply_autosoft(_c3(), _sn)] == ["p2", "p4"] and [c["plate"] for c in photoq.apply_autosoft(_c3(), dict(_sn, at=1))] == ["p3", "p2", "p1"])
 print("\n%d checks, %s" % (len(results), "all passed" if ok else "%d FAILED" % results.count(False)))
 raise SystemExit(0 if ok else 1)
