@@ -71,6 +71,20 @@ html.lite .draw{stroke-dashoffset:0}
 .glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   background:linear-gradient(135deg,var(--glass-hi) 0%,transparent 38%,transparent 70%,rgba(255,255,255,.06) 100%);opacity:.55;mix-blend-mode:soft-light}
 
+/* เต็มรูปแบบบนมือถือ/แท็บเล็ต: หน้าตาใกล้เดิมแต่ไม่เบลอสดทุกการ์ด (หน้าสตอรี่เคยมี 50 แผ่น ทำให้เลื่อนกระตุก) เหลือเบลอจริงแค่ปุ่มเมนูล่าง */
+@media (max-width:760px),(pointer:coarse){
+  .field{background:radial-gradient(60vmax 60vmax at 0% 0%,var(--blob1),transparent 70%),radial-gradient(60vmax 60vmax at 100% 20%,var(--blob2),transparent 70%),radial-gradient(60vmax 60vmax at 40% 110%,var(--blob3),transparent 70%);opacity:.7}
+  .field i{display:none}
+  .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--glass-strong);box-shadow:inset 0 1px 0 var(--glass-hi),0 4px 14px var(--glass-shadow)}
+  .glass::before{display:none}
+  .controls.glass{background:color-mix(in srgb,var(--bg) 95%,transparent)}
+  .drawer.glass,.toast.glass,.dp-pop.glass,.sug-pop.glass{background:var(--bg)}
+  .tabmenu.glass{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .scrim,#wlCalBack{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .logo .mark{filter:none!important}
+  .logo .x,.logo .bob,.sync .dot{animation:none!important}
+}
+
 .wrap{position:relative;z-index:1;max-width:1420px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 60px}
 
 /* header */
