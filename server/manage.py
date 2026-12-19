@@ -138,7 +138,7 @@ def import_plans(folder):
     today = datetime.datetime.now(plan_week.BKK).date().isoformat()
     channels = (app.get_doc("config", "main") or {}).get("channels") or []
     done = 0
-    for f in sorted(root.glob("plan-*.json")) + sorted(root.glob("month-*.json")) + [x for x in [root / "weekly.json", root / "car-photos.json", root / "photoq.json"] if x.exists()]:
+    for f in sorted(root.glob("plan-*.json")) + sorted(root.glob("month-*.json")) + [x for x in [root / "weekly.json", root / "car-photos.json", root / "photoq.json", root / "stories.json"] if x.exists()]:
         raw = f.read_bytes()
         sha = hashlib.sha256(raw).hexdigest()
         if seen.get("plans:" + f.name) == sha:
@@ -153,6 +153,10 @@ def import_plans(folder):
                 except Exception as e:                     # database not reachable: the file's own list
                     app.set_doc("cache", "photoq", doc)
                     print("photoq.json: %d cars wait for photos (database not read: %s)" % (len(doc["cars"]), type(e).__name__))
+            elif f.name == "stories.json":
+                doc = plan_rows.clean_stories(j)
+                app.set_doc("config", "stories", doc)
+                print("stories.json: %d story cars" % len(doc["cars"]))
             elif f.name == "car-photos.json":
                 photos = j.get("photos") if isinstance(j, dict) else None
                 if not isinstance(photos, dict) or j.get("base") != PHOTO_BASE:

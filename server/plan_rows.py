@@ -84,6 +84,7 @@ def apply(rows, channel, have, set_doc, today, by="u_local"):
 
 # ---- the month plan: every channel in one file (plans/month-YYYY-MM.json), dates are SHOOT dates
 MONTH_ID_RE = re.compile(r"^m\d{4}-\d{1,3}$")
+PHOTO_NAME_RE = re.compile(r"^[0-9a-f]{32}\.(jpe?g|png|webp)$", re.I)
 MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 MONTH_LIMITS = {"type": 40, "model": 60, "plate": 120, "note": 600, "host": 40, "hook": 400, "story": 2000, "cta": 600}
 MONTH_MAX_ROWS = 400
@@ -194,3 +195,21 @@ def apply_month(month, rows, lives, have, have_lives, set_doc, delete_doc, today
                                        "createdAt": now, "updatedAt": now, "updatedBy": by})
             live_added += 1
     return added, refreshed, kept, removed, live_added
+
+
+def clean_stories(j):
+    """plans/stories.json: the cars whose story the buyers told in the Thursday meeting. No owner stories in it:
+    the repository is public, so the page links to the Drive file instead."""
+    if not isinstance(j, dict) or not isinstance(j.get("cars"), list) or not 1 <= len(j["cars"]) <= 1000 or not isinstance(j.get("rounds"), list):
+        raise ValueError("bad stories file")
+    rounds = [{"date": str(r["date"]), "file": str(r.get("file") or "")} for r in j["rounds"] if isinstance(r, dict) and DATE_RE.match(str(r.get("date") or ""))]
+    dates, cars, seen = {r["date"] for r in rounds}, [], set()
+    for c in j["cars"]:
+        cid = str(c.get("id") or "") if isinstance(c, dict) else ""
+        photo = str(c.get("photo") or "") if cid else ""
+        if not re.match(r"^\d{8}-\d{1,3}$", cid) or cid in seen or c.get("round") not in dates or not c.get("model") or (photo and not PHOTO_NAME_RE.match(photo)):
+            raise ValueError("bad story car " + cid)
+        seen.add(cid)
+        cars.append({"id": cid, "round": c["round"], "model": str(c["model"])[:80], "plate": str(c.get("plate") or "")[:20], "photo": photo,
+                     "guess": bool(c.get("guess")), "hide": bool(c.get("hide"))})
+    return {"rounds": rounds, "cars": cars, "at": str(j.get("at") or "")[:10]}

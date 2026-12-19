@@ -553,6 +553,7 @@ body.present .plan table{font-size:14px}
 .pq-meta{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:11.5px;color:var(--muted);align-items:center}
 .pq-chip{display:inline-block;padding:0 7px;border-radius:999px;font-size:11px;font-weight:600;background:color-mix(in srgb,var(--brand1) 16%,transparent)}
 .pq-chip.ok{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.pq-chip.bad{background:color-mix(in srgb,var(--bad) 20%,transparent)}
 .pq-late{color:var(--bad);font-weight:600}
 .pq-tick{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-top:2px;cursor:pointer}
 .pq-tick input{width:17px;height:17px;accent-color:var(--ok)}
@@ -919,6 +920,7 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
     <button class="tab" role="tab" data-tab="lives" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg><span>ตารางไลฟ์</span></button>
     <button class="tab" role="tab" data-tab="work" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L6.8 5M3.5 12l1.2 1.2L6.8 11M3.5 18l1.2 1.2L6.8 17"/></svg><span>งานวันนี้</span></button>
     <button class="tab" role="tab" data-tab="photo" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>รถรอถ่ายรูป</span></button>
+    <button class="tab" role="tab" data-tab="story" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></svg><span>สตอรี่รถ</span></button>
   </nav>
 
   <section id="calView">
@@ -963,6 +965,7 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
   <section id="inboxView" hidden></section>
   <section id="workView" hidden></section>
   <section id="photoView" hidden></section>
+  <section id="storyView" hidden></section>
 </div>
 
 <div class="scrim" id="scrim" hidden></div>
@@ -1100,12 +1103,13 @@ const inMonth = s => { const d = fromIso(s); return d && d.getFullYear() === S.y
 function render(anim){
   if(SEL.el && !SEL.el.isConnected) selClose();
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === S.tab)));
-  $("calView").hidden = S.tab === "lead" || S.tab === "inbox" || S.tab === "work" || S.tab === "photo"; $("photoView").hidden = S.tab !== "photo"; $("leadView").hidden = S.tab !== "lead"; $("inboxView").hidden = S.tab !== "inbox"; $("workView").hidden = S.tab !== "work";
+  $("calView").hidden = S.tab === "lead" || S.tab === "inbox" || S.tab === "work" || S.tab === "photo" || S.tab === "story"; $("storyView").hidden = S.tab !== "story"; $("photoView").hidden = S.tab !== "photo"; $("leadView").hidden = S.tab !== "lead"; $("inboxView").hidden = S.tab !== "inbox"; $("workView").hidden = S.tab !== "work";
   $("fab").hidden = !canWrite || !(S.tab === "clips" || S.tab === "lives");
   $("fab").setAttribute("aria-label", S.tab === "lives" ? "เพิ่มไลฟ์" : "เพิ่มคลิป");
   if(S.tab === "lead"){ renderLead(); return; }
   if(S.tab === "work"){ renderWork(); return; }
   if(S.tab === "photo"){ renderPhoto(); return; }
+  if(S.tab === "story"){ renderStory(); return; }
   if(S.tab === "inbox"){
     /* อย่าวาดตารางใหม่ระหว่างที่แอดมินกำลังพิมพ์ ไม่งั้นตัวเลขที่พิมพ์ค้างจะหาย */
     if(document.activeElement && document.activeElement.classList.contains("inb")){ inboxDirty = true; return; }
@@ -1345,6 +1349,41 @@ function wlFormRestore(st){
   const t = f.querySelector('[name="text"]'); if(t && st.clip) t.dataset.clip = st.clip;
   const dn = f.querySelector('[name="done"]'), po = f.querySelector('[name="posted"]'); if(dn) dn.checked = st.done; if(po) po.checked = st.posted;
 }
+/* ---- สตอรี่รถ: รถที่จัดซื้อเล่าสตอรี่ในประชุมพฤหัส (plans/stories.json → config/stories) ดูว่าคันไหนถ่ายเก็บอินเสิร์ทแล้ว
+   ติ๊กเก็บใน storyshot/<id> · repo เป็นสาธารณะ: ห้ามใส่เรื่องของเจ้าของเดิมใน stories.json ให้ลิงก์ไปไฟล์ใน Drive แทน (ผู้ใช้สั่ง 19 ธ.ค. 69) */
+let stories = null, storyShot = {};
+function renderStory(){
+  const box = $("storyView");
+  if(!stories || !Array.isArray(stories.cars)){ box.innerHTML = `<p class="note">ยังไม่มีรายการสตอรี่รถ</p>`; return; }
+  const q = (S.sq || "").trim().toLowerCase().replace(/\s+/g, ""), rd = S.srd || "", isShot = c => !!(storyShot[c.id] && storyShot[c.id].shot);
+  const all = stories.cars.filter(c => (!rd || c.round === rd) && (!q || (c.plate + c.model).toLowerCase().replace(/\s+/g, "").includes(q)));
+  const wait = all.filter(c => !isShot(c)), done = all.filter(isShot), base = carPhotos.base || "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/";
+  const card = c => { const on = isShot(c), sh = storyShot[c.id], pic = carPhoto(c.plate) || (c.photo ? base + c.photo : "");
+    return `<div class="pq-card glass${on ? " on" : ""}">
+      <div class="pq-img">${pic ? `<button class="pq-zoom" data-pqbig="${esc(pic.replace("/cars/thumbs/", "/cars/images/"))}" data-pqcap="${esc((c.plate ? c.plate + " · " : "") + c.model)}" title="ดูรูปใหญ่" aria-label="ดูรูปใหญ่ ${esc(c.plate || c.model)}"><img src="${esc(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>` : ""}</div>
+      <div class="pq-b"><b class="pq-plate">${esc(c.plate || "ไม่ทราบทะเบียน")}</b><span class="pq-name">${esc(c.model)}</span>
+        <span class="pq-meta"><span class="pq-chip">ประชุม ${fmt(c.round)}</span>${c.hide ? `<span class="pq-chip bad">ห้ามให้เห็นป้าย</span>` : ""}${c.guess ? `<span>ทะเบียนเทียบจากสต็อก รอยืนยัน</span>` : ""}${!c.plate ? `<span>ถามจัดซื้อ</span>` : ""}</span>
+        ${canWrite ? `<label class="pq-tick"><input type="checkbox" data-stshot="${esc(c.id)}"${on ? " checked" : ""}> ถ่ายอินเสิร์ทแล้ว</label>` : (on ? `<span class="pq-chip ok">ถ่ายอินเสิร์ทแล้ว</span>` : "")}
+        ${on && sh.at ? `<span class="pq-meta">ติ๊กเมื่อ ${esc(new Date(sh.at).toLocaleString("th-TH", {dateStyle:"short", timeStyle:"short"}))}</span>` : ""}</div></div>`; };
+  const rounds = stories.rounds || [], links = rounds.filter(r => /^[\w-]{20,60}$/.test(r.file || "") && (!rd || r.date === rd));
+  box.innerHTML = `
+    <div class="controls glass" style="position:static"><div class="row">
+      <input type="search" id="stSearch" placeholder="ค้นหา ทะเบียน รุ่นรถ" value="${esc(S.sq || "")}">
+      <button class="chip" data-srd=""${rd ? "" : ' aria-pressed="true"'}>ทุกรอบ</button>${rounds.map(r => `<button class="chip" data-srd="${esc(r.date)}"${rd === r.date ? ' aria-pressed="true"' : ""}>ประชุม ${fmt(r.date)}</button>`).join("")}</div>
+      <p class="note" style="margin:0">รถที่จัดซื้อเล่าสตอรี่ในประชุมพฤหัส · ติ๊กเมื่อถ่ายเก็บอินเสิร์ทแล้ว จะได้รู้ว่าคันไหนมีอินเสิร์ทพร้อมทำคลิป AI${links.length ? ` · อ่านสตอรี่ใน Drive (เฉพาะบัญชีที่มีสิทธิ์): ${links.map(r => `<a href="https://drive.google.com/file/d/${esc(r.file)}/view" target="_blank" rel="noopener">รอบ ${fmt(r.date)}</a>`).join(" · ")}` : ""}</p></div>
+    <h2 class="sec">ยังไม่ได้ถ่ายอินเสิร์ท <span class="pq-n">${wait.length}</span></h2>
+    ${wait.length ? `<div class="pq-grid">${wait.map(card).join("")}</div>` : `<p class="note">-</p>`}
+    <h2 class="sec">ถ่ายอินเสิร์ทแล้ว <span class="pq-n">${done.length}</span></h2>
+    ${done.length ? `<div class="pq-grid">${done.map(card).join("")}</div>` : `<p class="note">-</p>`}`;
+}
+document.addEventListener("change", async e => { const t = e.target; if(!t.dataset || !t.dataset.stshot) return;
+  if(!db || !canWrite) return toast("ไม่มีสิทธิ์แก้ไข");
+  const id = t.dataset.stshot, on = t.checked, prev = storyShot[id];
+  storyShot[id] = {shot:on, at:Date.now(), by:myId}; render();
+  try{ await withRetry(() => db.collection("storyshot").doc(id).set(storyShot[id])); }
+  catch(err){ if(prev) storyShot[id] = prev; else delete storyShot[id]; render(); toast(dbErr(err)); } });
+document.addEventListener("input", e => { if(e.target.id !== "stSearch") return; S.sq = e.target.value; const p = e.target.selectionStart; render(); const n = $("stSearch"); if(n){ n.focus(); n.setSelectionRange(p, p); } });
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-srd]"); if(b){ S.srd = b.dataset.srd; render(); } });
 /* ---- รถรอถ่ายรูป: รถในสต็อกที่ใน autosoft ยังมีรูปน้อยกว่า 4 รูป (ยังไม่ได้ถ่ายหน้าแบ็คดรอป)
    เซิร์ฟเวอร์ดึงจากฐานข้อมูลบริษัททุก 30 นาที 08:00–23:30 เก็บใน cache/photoq · รูปขึ้น autosoft แล้วคันนั้นหายไปเอง
    ติ๊ก "ถ่ายแล้ว" เก็บใน photoshot/<รหัสรถ> (ผู้ใช้สั่ง 17 ธ.ค. 69) */
@@ -3137,6 +3176,8 @@ fetch("data.json").then(r => r.json()).then(d => { if(!leadRaw){ leadRaw = d.lea
   db.doc("cache/lead").onSnapshot(applyLeadCache, () => {});
   db.collection("leadmonths").onSnapshot(applyLeadMonths, () => {});
   db.doc("cache/photoq").onSnapshot(s => { photoQ = s.exists ? s.data() : null; if(S.tab === "photo") render(); }, () => {});
+  db.doc("config/stories").onSnapshot(s => { stories = s.exists ? s.data() : null; if(S.tab === "story") render(); }, () => {});
+  db.collection("storyshot").onSnapshot(s => { storyShot = {}; for(const d of s.docs) storyShot[d.id] = d.data(); if(S.tab === "story") render(); }, () => {});
   db.collection("photoshot").onSnapshot(s => { photoShot = {}; for(const d of s.docs) photoShot[d.id] = d.data(); if(S.tab === "photo") render(); }, () => {});
   maybeCacheLead();
   db.collection("inbox").onSnapshot(s => {
@@ -3148,7 +3189,7 @@ fetch("data.json").then(r => r.json()).then(d => { if(!leadRaw){ leadRaw = d.lea
     scheduleSync();
   }, () => {});
   db.doc("config/planhelp").onSnapshot(s => { psSetMode(s.exists ? s.data().mode : "off"); render(); }, () => {});
-  db.doc("config/photos").onSnapshot(s => { const d = s.exists ? s.data() : null; carPhotos = d && d.photos && typeof d.photos === "object" ? d : {base:"", photos:{}}; if(S.tab === "clips" && S.cview === "cars") renderCars(); else if(S.tab === "clips" && $("planView").innerHTML && !$("planView").contains(document.activeElement)) render(); }, () => {});
+  db.doc("config/photos").onSnapshot(s => { const d = s.exists ? s.data() : null; carPhotos = d && d.photos && typeof d.photos === "object" ? d : {base:"", photos:{}}; if(S.tab === "story") render(); else if(S.tab === "clips" && S.cview === "cars") renderCars(); else if(S.tab === "clips" && $("planView").innerHTML && !$("planView").contains(document.activeElement)) render(); }, () => {});
   db.doc("config/weekly").onSnapshot(s => { const t = s.exists ? s.data().topics : null; weekly = (t && typeof t === "object" && !Array.isArray(t)) ? t : {}; if(S.tab === "clips") render(); }, () => {});
   db.doc("config/goals").onSnapshot(s => {
     const m = s.exists ? s.data().months : null; config.goals = (m && typeof m === "object" && !Array.isArray(m)) ? m : {};

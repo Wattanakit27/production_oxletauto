@@ -285,6 +285,18 @@ _g = app.gone_clips()
 app.set_doc("clips", "m1299-1", {"ch": "A", "type": "ขาย"})
 ck("deleted clip: remembered as gone, a kept clip is not, and it is no longer gone once it exists again",
    "m1299-1" in _g and "m1299-2" not in _g and "m1299-1" not in app.gone_clips())
+# สตอรี่รถ: the file in plans/ is valid; a broken one is refused
+_sj = _json.loads((app.Path(__file__).resolve().parent.parent / "plans" / "stories.json").read_text(encoding="utf-8"))
+def _srej(f):
+    try:
+        _pr.clean_stories(f)
+    except ValueError:
+        return True
+    return False
+_c0 = _sj["cars"][0]
+ck("story cars: plans/stories.json is valid, duplicates / unknown rounds / odd photo names are refused",
+   len(_pr.clean_stories(_sj)["cars"]) == len(_sj["cars"]) and _srej(dict(_sj, cars=[_c0, _c0]))
+   and _srej(dict(_sj, cars=[dict(_c0, round="2020-01-01")])) and _srej(dict(_sj, cars=[dict(_c0, photo="http://evil/x.jpg")])))
 # รถรอถ่ายรูป: few photos = still waiting; plate-for-sale rows, sold cars and shot cars are left out
 import photoq
 _pq = photoq.rows_to_cars([
