@@ -279,6 +279,9 @@ def security_headers(r):
     return r
 
 
+# home-screen icon: phones fetch these without the login cookie, so they live in /static (public)
+ICON_TAGS = ('<link rel="apple-touch-icon" href="/static/icon-180.png"><link rel="icon" type="image/png" href="/static/icon-192.png">'
+             '<link rel="manifest" href="/static/app.webmanifest"><meta name="apple-mobile-web-app-title" content="Oxlet Calendar">')
 LOGIN_HTML = """<!doctype html><html lang="th"><head><meta charset="utf8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Oxlet Content Calendar</title><style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;background:linear-gradient(135deg,#efe7ff,#fbf0fb);color:#1d1433}
@@ -305,7 +308,7 @@ def login_page(msg=""):
     opts = "".join('<option value="%s">%s</option>' % (esc(u["name"]), esc(u["name"])) for u in local)
     portal = LOGIN_PORTAL.replace("__URL__", esc(PORTAL_SSO)) if PORTAL_SECRET else ""
     fields = LOGIN_FIELDS.replace("__OPTS__", opts) if local or not PORTAL_SECRET else ""
-    html = LOGIN_HTML.replace("__PORTAL__", portal).replace("__FIELDS__", fields)
+    html = LOGIN_HTML.replace("</head>", ICON_TAGS + "</head>").replace("__PORTAL__", portal).replace("__FIELDS__", fields)
     html = html.replace("</style>", ".portal{display:block;text-align:center;text-decoration:none;font-weight:700;padding:12px;"
                         "border-radius:12px;background:#1d1433;color:#fff}</style>")
     return html.replace("__MSG__", '<p class="err">%s</p>' % esc(msg) if msg else "")
@@ -411,7 +414,7 @@ def page():
         _page_cache["html"] = (
             '<!doctype html><html lang="th"><head><meta charset="utf8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-            '<style>html,body{margin:0}</style></head><body>'
+            + ICON_TAGS + '<style>html,body{margin:0}</style></head><body>'
             '<script src="/static/claude-shim.js?v=%d"></script>' % int((HERE / "static" / "claude-shim.js").stat().st_mtime)
             + body + "</body></html>"
         )
@@ -428,8 +431,10 @@ def legacy_data():
 
 
 @app.route("/favicon.ico")
+@app.route("/apple-touch-icon.png")
+@app.route("/apple-touch-icon-precomposed.png")
 def favicon():
-    return Response(status=204)
+    return send_from_directory(HERE / "static", "icon-180.png", max_age=86400)
 
 
 # ---------------------------------------------------------------- API

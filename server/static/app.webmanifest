@@ -1,0 +1,22 @@
+{
+ "name": "Oxlet Content Calendar",
+ "short_name": "Oxlet Calendar",
+ "id": "/",
+ "start_url": "/",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#f8f6fe",
+ "theme_color": "#f8f6fe",
+ "icons": [
+  {
+   "src": "/static/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "/static/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

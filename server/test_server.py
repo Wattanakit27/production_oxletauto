@@ -285,6 +285,13 @@ _g = app.gone_clips()
 app.set_doc("clips", "m1299-1", {"ch": "A", "type": "ขาย"})
 ck("deleted clip: remembered as gone, a kept clip is not, and it is no longer gone once it exists again",
    "m1299-1" in _g and "m1299-2" not in _g and "m1299-1" not in app.gone_clips())
+# home-screen icon: reachable without signing in
+_ic = app.app.test_client()
+_mf = _ic.get("/static/app.webmanifest")
+ck("app icon: touch icon, favicon and every manifest icon load without a login",
+   all(_ic.get(u).status_code == 200 and _ic.get(u).data[:4] == b"\x89PNG" for u in
+       ["/static/icon-180.png", "/apple-touch-icon.png", "/favicon.ico"] + [i["src"] for i in _json.loads(_mf.data)["icons"]])
+   and "apple-touch-icon" in app.login_page())
 # สตอรี่รถ: the file in plans/ is valid; a broken one is refused
 _sj = _json.loads((app.Path(__file__).resolve().parent.parent / "plans" / "stories.json").read_text(encoding="utf-8"))
 def _srej(f):
