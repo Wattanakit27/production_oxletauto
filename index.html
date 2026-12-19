@@ -514,7 +514,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .pl-ck{display:inline-grid;place-items:center;width:16px;height:16px;margin-right:6px;border:1.5px solid var(--muted);border-radius:4px;font-size:11px;line-height:1;vertical-align:middle}
 .pl-ck.on{background:var(--ok);border-color:var(--ok);color:#fff}
 /* presentation mode: only the month title, table filters and the table */
-body.present :is(header.top,nav.tabs,#fab,#calView > .controls,#stats,#shotBox,#addBtn,#cviewSeg,.field){display:none !important}
+body.present :is(header.top,nav.tabs,#tabMenu,#fab,#calView > .controls,#stats,#shotBox,#addBtn,#cviewSeg,.field){display:none !important}
 body.present .wrap{max-width:none;padding:10px 14px}
 body.present .plan th{top:0}
 body.present .plan table{font-size:14px}
@@ -701,6 +701,7 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
 /* mobile-only pieces (hidden on desktop) */
 .mfilt,.mview,.dayview{display:none}
 .tab .ti{display:none}
+.tabmenu{display:none}
 .dstrip{display:none}
 .fab{display:none}
 @keyframes flash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand1) 55%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
@@ -715,11 +716,18 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
   .iconbtn{width:42px;height:42px}
 
   /* แท็บลงไปอยู่ด้านล่างแบบแอป */
-  .tabs{position:fixed;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));
-    z-index:12;display:grid;grid-template-columns:repeat(5,1fr);margin:0;padding:6px;border-radius:20px;animation:none;
-    background:var(--glass-strong);box-shadow:0 10px 30px var(--glass-shadow)}
-  .tab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 1px;font-size:10.5px;border-radius:14px;min-height:52px;justify-content:center}
-  .tab .ti{display:block;width:22px;height:22px}
+  /* ปุ่มเมนูเดียว บอกหน้าที่เปิดอยู่ กดแล้วเมนูทั้งหมดกางขึ้นมา (ผู้ใช้สั่ง 19 ธ.ค. 69) */
+  .tabmenu{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:12;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 18px;
+    border-radius:999px;font-family:var(--display);font-weight:600;font-size:15px;color:var(--accent);background:var(--glass-strong);box-shadow:0 10px 30px var(--glass-shadow);white-space:nowrap;cursor:pointer}
+  .tabmenu svg{width:20px;height:20px;flex:none}
+  .tabmenu .chev{width:16px;height:16px;color:var(--muted);transition:transform .2s}
+  .tabmenu[aria-expanded="true"] .chev{transform:rotate(180deg)}
+  .tabs{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(70px + env(safe-area-inset-bottom,0px));
+    z-index:14;display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;padding:10px;border-radius:22px;animation:none;
+    background:var(--bg);box-shadow:0 16px 44px var(--glass-shadow)}
+  .tabs.open{display:grid}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 2px;font-size:13px;border-radius:14px;min-height:64px;justify-content:center}
+  .tab .ti{display:block;width:24px;height:24px}
   .tab[aria-selected="true"]{color:var(--accent)}
 
   /* ตัวกรอง: เลื่อนซ้ายขวาแทนการตัดหลายบรรทัด */
@@ -801,13 +809,13 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
   .und-h .hint{display:none}   /* ลากวางใช้ได้เฉพาะบนคอม */
 
   /* ปุ่ม + ลอยมุมขวา */
-  .fab{display:grid;place-items:center;position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:13;
+  .fab{display:grid;place-items:center;position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:13;
     width:58px;height:58px;border-radius:20px;border:0;color:#fff;background:linear-gradient(135deg,var(--brand1),var(--brand2));
     box-shadow:0 12px 28px color-mix(in srgb,var(--brand1) 45%,transparent);transition:transform .25s var(--spring)}
   .fab[hidden]{display:none}
   .fab svg{width:26px;height:26px}
   .fab:active{transform:scale(.92)}
-  .toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+  .toast{bottom:calc(78px + env(safe-area-inset-bottom,0px))}
 
   /* แผ่นรายละเอียดจากด้านล่าง */
   .drawer{top:auto;left:6px;right:6px;bottom:6px;width:auto;max-height:90vh;border-radius:22px;transform:translateY(110%);margin-left:env(safe-area-inset-left,0px)}
@@ -913,7 +921,8 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
     </div>
   </header>
 
-  <nav class="tabs glass" role="tablist">
+  <button class="tabmenu glass" id="tabMenu" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="tabNav"></button>
+  <nav class="tabs glass" role="tablist" id="tabNav">
     <button class="tab" role="tab" data-tab="lead" aria-selected="true"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Dashboard</span></button>
     <button class="tab" role="tab" data-tab="inbox" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg><span>กรอก Inbox</span></button>
     <button class="tab" role="tab" data-tab="clips" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>ปฏิทินคลิป</span></button>
@@ -1103,6 +1112,7 @@ const inMonth = s => { const d = fromIso(s); return d && d.getFullYear() === S.y
 function render(anim){
   if(SEL.el && !SEL.el.isConnected) selClose();
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === S.tab)));
+  paintTabMenu();
   $("calView").hidden = S.tab === "lead" || S.tab === "inbox" || S.tab === "work" || S.tab === "photo" || S.tab === "story"; $("storyView").hidden = S.tab !== "story"; $("photoView").hidden = S.tab !== "photo"; $("leadView").hidden = S.tab !== "lead"; $("inboxView").hidden = S.tab !== "inbox"; $("workView").hidden = S.tab !== "work";
   $("fab").hidden = !canWrite || !(S.tab === "clips" || S.tab === "lives");
   $("fab").setAttribute("aria-label", S.tab === "lives" ? "เพิ่มไลฟ์" : "เพิ่มคลิป");
@@ -1349,6 +1359,18 @@ function wlFormRestore(st){
   const t = f.querySelector('[name="text"]'); if(t && st.clip) t.dataset.clip = st.clip;
   const dn = f.querySelector('[name="done"]'), po = f.querySelector('[name="posted"]'); if(dn) dn.checked = st.done; if(po) po.checked = st.posted;
 }
+/* เมนูมือถือ: ปุ่มเดียวบอกหน้าปัจจุบัน กดเพื่อกางเมนู เลือกแล้วหรือแตะที่อื่นแล้วหุบเอง */
+let tabMenuFor = "";
+function paintTabMenu(){
+  if(tabMenuFor === S.tab) return;
+  const t = document.querySelector(`.tab[data-tab="${S.tab}"]`); if(!t) return;
+  tabMenuFor = S.tab;
+  $("tabMenu").innerHTML = t.innerHTML + `<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>`;
+  $("tabMenu").setAttribute("aria-label", "เมนู หน้าที่เปิดอยู่: " + t.textContent.trim());
+}
+function openTabMenu(on){ $("tabNav").classList.toggle("open", on); $("tabMenu").setAttribute("aria-expanded", String(on)); }
+document.addEventListener("click", e => { const on = !!(e.target.closest && e.target.closest("#tabMenu")) && !$("tabNav").classList.contains("open"); openTabMenu(on); });
+document.addEventListener("keydown", e => { if(e.key === "Escape" && $("tabNav").classList.contains("open")){ openTabMenu(false); $("tabMenu").focus(); } });
 /* ---- สตอรี่รถ: รถที่จัดซื้อเล่าสตอรี่ในประชุมพฤหัส (plans/stories.json → config/stories) ดูว่าคันไหนถ่ายเก็บอินเสิร์ทแล้ว
    ติ๊กเก็บใน storyshot/<id> · repo เป็นสาธารณะ: ห้ามใส่เรื่องของเจ้าของเดิมใน stories.json ให้ลิงก์ไปไฟล์ใน Drive แทน (ผู้ใช้สั่ง 19 ธ.ค. 69) */
 let stories = null, storyShot = {};
