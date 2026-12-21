@@ -343,6 +343,16 @@ photoq.pull(lambda col, i, d: _got.update({col + "/" + i: d}), _pf2)
 photoq.query_server = _qs
 ck("photo queue server job: database list with the autosoft check from plans/photoq.json on top",
    [c["plate"] for c in _got["cache/photoq"]["cars"]] == ["p2", "p4"] and _got["cache/photoq"]["src"] == "db")
+_store = {"config/photos": {"base": photoq.PHOTO_BASE, "photos": {"aa1": "a" * 32 + ".jpg"}, "at": ""}}
+_gd = lambda c, i: _store.get(c + "/" + i)
+def _sd(c, i, d): _store[c + "/" + i] = d
+_t = lambda h: photoq.PHOTO_BASE + h * 32 + ".jpeg"
+_n1 = photoq.add_photos([{"plate": "aa1", "thumb": _t("b")}, {"plate": "bb 2", "thumb": _t("c")}, {"plate": "cc3", "thumb": "https://evil.example/x.jpg"}], _gd, _sd)
+_n2 = photoq.add_photos([{"plate": "bb2", "thumb": _t("d")}], _gd, _sd)
+_ph = _store["config/photos"]["photos"]
+ck("new-car photos: queue thumbs fill plates with no photo, update their own, never replace a file photo or take foreign urls",
+   _n1 == 1 and _n2 == 1 and _ph["aa1"] == "a" * 32 + ".jpg" and _ph["bb2"] == "d" * 32 + ".jpeg" and "cc3" not in _ph
+   and _store["config/photos"]["auto"] == ["bb2"])
 ok = all(results)
 print("\n%d checks, %s" % (len(results), "all passed" if ok else "%d FAILED" % results.count(False)))
 raise SystemExit(0 if ok else 1)

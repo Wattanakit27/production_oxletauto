@@ -683,7 +683,7 @@ def run_photoq_pull():
     """รถรอถ่ายรูป: reads the stock's photo counts from the company database (read-only)."""
     try:
         import photoq
-        msg = photoq.pull(set_doc)
+        msg = photoq.pull(set_doc, get_doc=get_doc)
     except Exception as e:
         msg = "ERROR %s: %s" % (type(e).__name__, e)
     log_line("photo queue: " + msg)

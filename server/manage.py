@@ -149,7 +149,7 @@ def import_plans(folder):
                 import photoq
                 doc = photoq.clean_file(j)                 # checked first, so a bad file is refused either way
                 try:                                       # a new autosoft check: rebuild from the database with it on top
-                    print("photoq.json: " + photoq.pull(app.set_doc, f))
+                    print("photoq.json: " + photoq.pull(app.set_doc, f, app.get_doc))
                 except Exception as e:                     # database not reachable: the file's own list
                     app.set_doc("cache", "photoq", doc)
                     print("photoq.json: %d cars wait for photos (database not read: %s)" % (len(doc["cars"]), type(e).__name__))
@@ -162,7 +162,10 @@ def import_plans(folder):
                 if not isinstance(photos, dict) or j.get("base") != PHOTO_BASE:
                     raise ValueError("bad car photos")
                 photos = {str(k)[:12]: str(v) for k, v in photos.items() if PHOTO_RE.match(str(v))}
-                app.set_doc("config", "photos", {"base": PHOTO_BASE, "photos": photos, "at": str(j.get("at") or "")[:10]})
+                cur = app.get_doc("config", "photos") or {}    # keep new-car photos the server job added (photoq.add_photos) unless the file has the plate
+                auto = sorted(k for k in cur.get("auto") or [] if k not in photos and PHOTO_RE.match(str((cur.get("photos") or {}).get(k, ""))))
+                photos.update({k: cur["photos"][k] for k in auto})
+                app.set_doc("config", "photos", {"base": PHOTO_BASE, "photos": photos, "at": str(j.get("at") or "")[:10], "auto": auto})
                 print("car-photos.json: %d car photos" % len(photos))
             elif f.name == "weekly.json":
                 topics = j.get("topics") if isinstance(j, dict) else None

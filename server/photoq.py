@@ -10,6 +10,8 @@ import re
 import time
 from pathlib import Path
 
+PHOTO_BASE = "https://www.autosoftware.co.th/oxletauto/resource/cars/thumbs/"   # same as config/photos (manage.py)
+PHOTO_RE = re.compile(r"^[0-9a-f]{32}\.(jpe?g|png|webp)$", re.I)
 PLANS_FILE = Path(__file__).resolve().parent.parent / "plans" / "photoq.json"   # the PC's autosoft check comes in here
 
 PHOTO_MIN = 4                     # a car with fewer photos than this still waits for its backdrop shoot
@@ -106,11 +108,33 @@ def read_snap(path=None):
         return None
 
 
-def pull(set_doc, path=None):
+def add_photos(cars, get_doc, set_doc):
+    """New cars get a photo on the calendar (config/photos) without waiting for a car-photos.json refresh.
+    Only plates with no photo yet, or whose photo came from here before ("auto"): a photo from the file is never
+    replaced. Returns how many changed."""
+    cur = get_doc("config", "photos") or {}
+    photos = dict(cur.get("photos") or {}) if cur.get("base", PHOTO_BASE) == PHOTO_BASE else {}
+    auto = set(cur.get("auto") or [])
+    n = 0
+    for c in cars:
+        plate, t = "".join(str(c.get("plate") or "").split())[:12], str(c.get("thumb") or "")
+        f = t[len(PHOTO_BASE):] if t.startswith(PHOTO_BASE) else ""
+        if not plate or not PHOTO_RE.match(f) or (plate in photos and plate not in auto) or photos.get(plate) == f:
+            continue
+        photos[plate] = f
+        auto.add(plate)
+        n += 1
+    if n:
+        set_doc("config", "photos", dict(cur, base=PHOTO_BASE, photos=photos, auto=sorted(auto)))
+    return n
+
+
+def pull(set_doc, path=None, get_doc=None):
     """Server job (every 30 min): the database list, with the latest autosoft check (plans/photoq.json) on top."""
     cars = apply_autosoft(query_server(), read_snap(path))
     set_doc("cache", "photoq", {"cars": cars, "at": int(time.time() * 1000), "src": "db"})
-    return "OK %d cars wait for photos" % len(cars)
+    n = add_photos(cars, get_doc, set_doc) if get_doc else 0
+    return "OK %d cars wait for photos" % len(cars) + (" · %d new car photos" % n if n else "")
 
 
 def clean_file(j):
