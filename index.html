@@ -1230,6 +1230,8 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
   box.append(img, t); const close = () => { box.remove(); document.removeEventListener("keydown", esc); }, esc = ev => { if(ev.key === "Escape") close(); };
   box.addEventListener("click", close); document.addEventListener("keydown", esc); document.body.appendChild(box); });
 const carPhoto = plate => { const f = carPhotos.photos[String(plate || "").replace(/\s+/g, "")]; return f && /^[0-9a-f]{32}\.(jpe?g|png|webp)$/i.test(f) ? carPhotos.base + f : ""; };
+/* รูปในหน้า "รอถ่าย": ทะเบียนเต็ม หรือพิมพ์แค่ตัวเลขก็หาได้ (ถ้าเลขตรงรถคันเดียว) */
+const rowPhoto = p => { const t = String(p || "").replace(/\s+/g, ""); return carPhoto(t) || (/^\d{2,4}$/.test(t) ? carPhoto(plateByNum(t)) : ""); };
 const CARS_CH = "ช่องขายบอส", DOW_TH = ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."];
 const thuOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 3) % 7);
 function renderCars(){
@@ -1241,7 +1243,7 @@ function renderCars(){
   for(const x of wk){ const m = String(x.model || "").trim() || "ไม่ระบุรุ่น"; if(!by.has(m)) by.set(m, []); by.get(m).push(x); }
   const todo = x => ["รอถ่าย", ""].includes(x.status || ""), left = wk.filter(todo).length;
   const car = x => { const d = fromIso(day(x)), done = !todo(x);
-    return `<button type="button" class="cw-car ${done ? "done" : ""}" data-clip="${esc(x.id)}" title="${esc(stLabel(x.status))}">${carPhoto(x.plate) ? `<img src="${esc(carPhoto(x.plate))}" alt="" loading="lazy">` : `<span class="noimg">ไม่มีรูป</span>`}<span class="cw-t"><span class="st d-${stCls(x.status || "")}"></span><b>${esc(x.plate || "ยังไม่มีทะเบียน")}</b><span class="d">${esc(DOW_TH[d.getDay()] + " " + d.getDate() + (x.type && x.type !== "ขาย" ? " · " + x.type : ""))}</span></span></button>`; };
+    return `<button type="button" class="cw-car ${done ? "done" : ""}" data-clip="${esc(x.id)}" title="${esc(stLabel(x.status))}">${rowPhoto(x.plate) ? `<img src="${esc(rowPhoto(x.plate))}" alt="" loading="lazy">` : `<span class="noimg">ไม่มีรูป</span>`}<span class="cw-t"><span class="st d-${stCls(x.status || "")}"></span><b>${esc(x.plate || "ยังไม่มีทะเบียน")}</b><span class="d">${esc(DOW_TH[d.getDay()] + " " + d.getDate() + (x.type && x.type !== "ขาย" ? " · " + x.type : ""))}</span></span></button>`; };
   $("carsView").innerHTML = `<div class="cw-bar"><button class="iconbtn" data-cw-step="-7" aria-label="สัปดาห์ก่อน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
       <h3>รถช่องขายบอส · ${esc(fmt(a))} ถึง ${esc(fmt(b))}</h3>
       <button class="iconbtn" data-cw-step="7" aria-label="สัปดาห์ถัดไป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></button></div>
