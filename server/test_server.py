@@ -353,6 +353,9 @@ _ph = _store["config/photos"]["photos"]
 ck("new-car photos: queue thumbs fill plates with no photo, update their own, never replace a file photo or take foreign urls",
    _n1 == 1 and _n2 == 1 and _ph["aa1"] == "a" * 32 + ".jpg" and _ph["bb2"] == "d" * 32 + ".jpeg" and "cc3" not in _ph
    and _store["config/photos"]["auto"] == ["bb2"])
+_n3 = photoq.add_photos([{"plate": "aa1", "thumb": "", "branch": "ON"}, {"plate": "zz9", "thumb": "", "branch": "XX"}], _gd, _sd)
+ck("branch: queue cars keep the branch of a plate fresh, unknown branch codes are ignored",
+   _n3 == 1 and _store["config/photos"]["branch"] == {"aa1": "ON"} and _store["config/photos"]["photos"]["aa1"] == "a" * 32 + ".jpg")
 ok = all(results)
 print("\n%d checks, %s" % (len(results), "all passed" if ok else "%d FAILED" % results.count(False)))
 raise SystemExit(0 if ok else 1)

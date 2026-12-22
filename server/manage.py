@@ -165,7 +165,9 @@ def import_plans(folder):
                 cur = app.get_doc("config", "photos") or {}    # keep new-car photos the server job added (photoq.add_photos) unless the file has the plate
                 auto = sorted(k for k in cur.get("auto") or [] if k not in photos and PHOTO_RE.match(str((cur.get("photos") or {}).get(k, ""))))
                 photos.update({k: cur["photos"][k] for k in auto})
-                app.set_doc("config", "photos", {"base": PHOTO_BASE, "photos": photos, "at": str(j.get("at") or "")[:10], "auto": auto})
+                branch = {k: v for k, v in (cur.get("branch") or {}).items() if v in ("BK", "ON")}   # branch per plate; the file wins
+                branch.update({str(k)[:12]: v for k, v in (j.get("branch") or {}).items() if v in ("BK", "ON")})
+                app.set_doc("config", "photos", {"base": PHOTO_BASE, "photos": photos, "at": str(j.get("at") or "")[:10], "auto": auto, "branch": branch})
                 print("car-photos.json: %d car photos" % len(photos))
             elif f.name == "weekly.json":
                 topics = j.get("topics") if isinstance(j, dict) else None

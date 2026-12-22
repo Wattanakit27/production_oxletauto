@@ -115,9 +115,14 @@ def add_photos(cars, get_doc, set_doc):
     cur = get_doc("config", "photos") or {}
     photos = dict(cur.get("photos") or {}) if cur.get("base", PHOTO_BASE) == PHOTO_BASE else {}
     auto = set(cur.get("auto") or [])
+    branch = dict(cur.get("branch") or {})
     n = 0
     for c in cars:
         plate, t = "".join(str(c.get("plate") or "").split())[:12], str(c.get("thumb") or "")
+        b = str(c.get("branch") or "")
+        if plate and b in ("BK", "ON") and branch.get(plate) != b:   # queue cars keep their branch fresh (30-min pull)
+            branch[plate] = b
+            n += 1
         f = t[len(PHOTO_BASE):] if t.startswith(PHOTO_BASE) else ""
         if not plate or not PHOTO_RE.match(f) or (plate in photos and plate not in auto) or photos.get(plate) == f:
             continue
@@ -125,7 +130,7 @@ def add_photos(cars, get_doc, set_doc):
         auto.add(plate)
         n += 1
     if n:
-        set_doc("config", "photos", dict(cur, base=PHOTO_BASE, photos=photos, auto=sorted(auto)))
+        set_doc("config", "photos", dict(cur, base=PHOTO_BASE, photos=photos, auto=sorted(auto), branch=branch))
     return n
 
 
