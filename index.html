@@ -551,6 +551,26 @@ body.present .plan table{font-size:14px}
 /* daily work log */
 .wl-nav{width:32px;height:32px;font-size:18px;line-height:1}
 .wl-form{padding:12px 14px;margin-bottom:12px;border-radius:var(--r)}
+/* ลำดับถ่าย */
+.r1{--rc:#be185d}.r2{--rc:#b45309}.r3{--rc:#1d4ed8}.r4{--rc:#6d28d9}
+.sl-h{color:var(--rc)}.sl-h small{font-size:13px;font-weight:500;color:var(--muted)}
+.sl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px;margin-bottom:18px;align-items:start}
+.sl-card{border-radius:var(--r);overflow:hidden;border-top:4px solid var(--rc)}
+.sl-card.on{opacity:.7}
+.sl-img{position:relative;aspect-ratio:4/3;background:color-mix(in srgb,var(--muted) 18%,transparent)}
+.sl-img img{width:100%;height:100%;object-fit:cover;display:block}
+.sl-no{position:absolute;top:10px;left:10px;min-width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:var(--rc);color:#fff;font-size:20px;pointer-events:none}
+.sl-tag{position:absolute;top:14px;right:10px;padding:3px 11px;border-radius:999px;background:#fff;color:var(--rc);font-size:12.5px;font-weight:600;pointer-events:none}
+.sl-b{display:grid;gap:7px;padding:14px 16px 16px;font-size:16px;line-height:1.55}
+.sl-b :is(h3,h4,p,ul){margin:0}.sl-b h4{font-size:13px;color:var(--muted)}.sl-b h3{font-size:20px;line-height:1.35}.sl-b ul{padding-left:18px}
+.sl-meta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.sl-meta .br{font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;background:rgba(124,58,237,.14);color:#6d28d9}
+.sl-meta .br.on{background:rgba(234,88,12,.15);color:#c2410c}
+.sl-hook{font-size:19px;line-height:1.4;font-weight:700;color:var(--rc)}.sl-hook small{display:block;font-size:13px;font-weight:600;color:var(--muted)}
+.sl-shot{padding:8px 11px;border-radius:8px;background:color-mix(in srgb,var(--rc) 10%,transparent);font-weight:600}
+.sl-check,.sl-dont{padding:8px 11px;border-radius:8px;background:color-mix(in srgb,var(--warn) 20%,transparent)}
+.sl-dont{background:color-mix(in srgb,var(--bad) 15%,transparent)}
+.sl-b .pq-tick{font-size:17px;padding:8px 0}.sl-b .pq-tick input{width:26px;height:26px}
 /* รถรอถ่ายรูป */
 .pq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:16px}
 .pq-card{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:10px;border-radius:var(--r);align-items:start}
@@ -946,6 +966,7 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
     <button class="tab" role="tab" data-tab="work" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L6.8 5M3.5 12l1.2 1.2L6.8 11M3.5 18l1.2 1.2L6.8 17"/></svg><span>งานวันนี้</span></button>
     <button class="tab" role="tab" data-tab="photo" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>รถรอถ่ายรูป</span></button>
     <button class="tab" role="tab" data-tab="story" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></svg><span>สตอรี่รถ</span></button>
+    <button class="tab" role="tab" data-tab="shoot" aria-selected="false"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10.5l7-3.5v10l-7-3.5z"/></svg><span>ด่วน</span></button>
   </nav>
 
   <section id="calView">
@@ -991,6 +1012,7 @@ h2.sec{font-family:var(--display);font-size:18px;margin:6px 0 10px}
   <section id="workView" hidden></section>
   <section id="photoView" hidden></section>
   <section id="storyView" hidden></section>
+  <section id="shootView" hidden></section>
 </div>
 
 <div class="scrim" id="scrim" hidden></div>
@@ -1129,13 +1151,14 @@ function render(anim){
   if(SEL.el && !SEL.el.isConnected) selClose();
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === S.tab)));
   paintTabMenu();
-  $("calView").hidden = S.tab === "lead" || S.tab === "inbox" || S.tab === "work" || S.tab === "photo" || S.tab === "story"; $("storyView").hidden = S.tab !== "story"; $("photoView").hidden = S.tab !== "photo"; $("leadView").hidden = S.tab !== "lead"; $("inboxView").hidden = S.tab !== "inbox"; $("workView").hidden = S.tab !== "work";
+  $("calView").hidden = S.tab === "lead" || S.tab === "inbox" || S.tab === "work" || S.tab === "photo" || S.tab === "story" || S.tab === "shoot"; $("shootView").hidden = S.tab !== "shoot"; $("storyView").hidden = S.tab !== "story"; $("photoView").hidden = S.tab !== "photo"; $("leadView").hidden = S.tab !== "lead"; $("inboxView").hidden = S.tab !== "inbox"; $("workView").hidden = S.tab !== "work";
   $("fab").hidden = !canWrite || !(S.tab === "clips" || S.tab === "lives");
   $("fab").setAttribute("aria-label", S.tab === "lives" ? "เพิ่มไลฟ์" : "เพิ่มคลิป");
   if(S.tab === "lead"){ renderLead(); return; }
   if(S.tab === "work"){ renderWork(); return; }
   if(S.tab === "photo"){ renderPhoto(); return; }
   if(S.tab === "story"){ renderStory(); return; }
+  if(S.tab === "shoot"){ renderShoot(); return; }
   if(S.tab === "inbox"){
     /* อย่าวาดตารางใหม่ระหว่างที่แอดมินกำลังพิมพ์ ไม่งั้นตัวเลขที่พิมพ์ค้างจะหาย */
     if(document.activeElement && document.activeElement.classList.contains("inb")){ inboxDirty = true; return; }
@@ -1427,6 +1450,36 @@ document.addEventListener("change", async e => { const t = e.target; if(!t.datas
   catch(err){ if(prev) storyShot[id] = prev; else delete storyShot[id]; render(); toast(dbErr(err)); } });
 document.addEventListener("input", e => { if(e.target.id !== "stSearch") return; S.sq = e.target.value; const p = e.target.selectionStart; render(); const n = $("stSearch"); if(n){ n.focus(); n.setSelectionRange(p, p); } });
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-srd]"); if(b){ S.srd = b.dataset.srd; render(); } });
+/* ---- ลำดับถ่าย: รถที่ต้องถ่ายเรียงตามรอบ (plans/shootlist.json → config/shootlist) · ติ๊กถ่ายแล้วเก็บใน listshot/<id> การ์ดย้ายไปกลุ่มถ่ายแล้ว */
+let shootList = null, listShot = {};
+function renderShoot(){
+  const box = $("shootView");
+  if(!shootList || !Array.isArray(shootList.cars)){ box.innerHTML = `<p class="note">ยังไม่มีรายการรถที่ต้องถ่าย</p>`; return; }
+  const isShot = c => !!(listShot[c.id] && listShot[c.id].shot), cars = shootList.cars, done = cars.filter(isShot);
+  const card = c => { const on = isShot(c), sh = listShot[c.id], pic = carPhoto(c.plate), big = pic.replace("/cars/thumbs/", "/cars/images/");
+    return `<article class="sl-card glass r${c.round}${on ? " on" : ""}">
+      <div class="sl-img">${pic ? `<button class="pq-zoom" data-pqbig="${esc(big)}" data-pqcap="${esc(c.plate + " · " + c.model)}" aria-label="ดูรูปใหญ่ ${esc(c.plate)}"><img src="${esc(big)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>` : ""}<b class="sl-no">${c.n}</b>${c.tag ? `<span class="sl-tag">${esc(c.tag)}</span>` : ""}</div>
+      <div class="sl-b"><h3>${esc(c.model)}</h3>
+        <p class="sl-meta"><b>${esc(c.plate)}</b><b>${Number(c.price).toLocaleString("en-US")}</b>${c.km ? `<span>${esc(c.km)}</span>` : ""}${rowBranch(c.plate)}</p>
+        <p class="sl-hook"><small>พูดเปิด</small>${c.hook ? `“${esc(c.hook)}”` : "ยังไม่มีคีย์"}</p>
+        <div class="sl-shot"><h4>ช็อตที่ต้องมี</h4><p>${esc(c.shot)}</p></div>
+        ${c.points.length ? `<div><h4>จุดขาย</h4><ul>${c.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}
+        ${c.reply ? `<div><h4>ลูกค้าชอบแย้ง</h4><p>${esc(c.reply)}</p></div>` : ""}
+        ${c.dont ? `<div class="sl-dont"><h4>อย่าพูด</h4><p>${esc(c.dont)}</p></div>` : ""}
+        ${c.check ? `<div class="sl-check"><h4>เช็กก่อนถ่าย</h4><p>${esc(c.check)}</p></div>` : ""}
+        ${canWrite ? `<label class="pq-tick"><input type="checkbox" data-slshot="${esc(c.id)}"${on ? " checked" : ""}> ถ่ายแล้ว</label>` : (on ? `<span class="pq-chip ok">ถ่ายแล้ว</span>` : "")}
+        ${on && sh.at ? `<span class="pq-meta">ติ๊กเมื่อ ${esc(new Date(sh.at).toLocaleString("th-TH", {dateStyle:"short", timeStyle:"short"}))}</span>` : ""}</div></article>`; };
+  box.innerHTML = `<div class="controls glass" style="position:static"><h2 class="sec" style="margin:0">${esc(shootList.title)}</h2>
+      <p class="note" style="margin:0">ถ่ายแล้ว ${done.length} จาก ${cars.length} คัน · ยืนยันสต็อกและราคาทุกคันเช้าวันถ่าย</p></div>
+    ${shootList.rounds.map(r => { const l = cars.filter(c => c.round === r.n && !isShot(c)); return l.length ? `<h2 class="sec sl-h r${r.n}">รอบ ${r.n} <small>${esc(r.name)}</small> <span class="pq-n">${l.length}</span></h2><div class="sl-grid">${l.map(card).join("")}</div>` : ""; }).join("")}
+    ${done.length ? `<h2 class="sec">ถ่ายแล้ว <span class="pq-n">${done.length}</span></h2><div class="sl-grid">${done.map(card).join("")}</div>` : ""}`;
+}
+document.addEventListener("change", async e => { const t = e.target; if(!t.dataset || !t.dataset.slshot) return;
+  if(!db || !canWrite) return toast("ไม่มีสิทธิ์แก้ไข");
+  const id = t.dataset.slshot, on = t.checked, prev = listShot[id];
+  listShot[id] = {shot:on, at:Date.now(), by:myId}; render();
+  try{ await withRetry(() => db.collection("listshot").doc(id).set(listShot[id])); }
+  catch(err){ if(prev) listShot[id] = prev; else delete listShot[id]; render(); toast(dbErr(err)); } });
 /* ---- รถรอถ่ายรูป: รถในสต็อกที่ใน autosoft ยังมีรูปน้อยกว่า 4 รูป (ยังไม่ได้ถ่ายหน้าแบ็คดรอป)
    เซิร์ฟเวอร์ดึงจากฐานข้อมูลบริษัททุก 30 นาที 08:00–23:30 เก็บใน cache/photoq · รูปขึ้น autosoft แล้วคันนั้นหายไปเอง
    ติ๊ก "ถ่ายแล้ว" เก็บใน photoshot/<รหัสรถ> (ผู้ใช้สั่ง 17 ธ.ค. 69) */
@@ -3220,6 +3273,8 @@ fetch("data.json").then(r => r.json()).then(d => { if(!leadRaw){ leadRaw = d.lea
   db.collection("leadmonths").onSnapshot(applyLeadMonths, () => {});
   db.doc("cache/photoq").onSnapshot(s => { photoQ = s.exists ? s.data() : null; if(S.tab === "photo") render(); }, () => {});
   db.doc("config/stories").onSnapshot(s => { stories = s.exists ? s.data() : null; if(S.tab === "story") render(); }, () => {});
+  db.doc("config/shootlist").onSnapshot(s => { shootList = s.exists ? s.data() : null; if(S.tab === "shoot") render(); }, () => {});
+  db.collection("listshot").onSnapshot(s => { listShot = {}; for(const d of s.docs) listShot[d.id] = d.data(); if(S.tab === "shoot") render(); }, () => {});
   db.collection("storyshot").onSnapshot(s => { storyShot = {}; for(const d of s.docs) storyShot[d.id] = d.data(); if(S.tab === "story") render(); }, () => {});
   db.collection("photoshot").onSnapshot(s => { photoShot = {}; for(const d of s.docs) photoShot[d.id] = d.data(); if(S.tab === "photo") render(); }, () => {});
   maybeCacheLead();
@@ -3232,7 +3287,7 @@ fetch("data.json").then(r => r.json()).then(d => { if(!leadRaw){ leadRaw = d.lea
     scheduleSync();
   }, () => {});
   db.doc("config/planhelp").onSnapshot(s => { psSetMode(s.exists ? s.data().mode : "off"); render(); }, () => {});
-  db.doc("config/photos").onSnapshot(s => { const d = s.exists ? s.data() : null; carPhotos = d && d.photos && typeof d.photos === "object" ? d : {base:"", photos:{}}; if(S.tab === "story") render(); else if(S.tab === "clips" && S.cview === "cars") renderCars(); else if(S.tab === "clips" && $("planView").innerHTML && !$("planView").contains(document.activeElement)) render(); }, () => {});
+  db.doc("config/photos").onSnapshot(s => { const d = s.exists ? s.data() : null; carPhotos = d && d.photos && typeof d.photos === "object" ? d : {base:"", photos:{}}; if(S.tab === "story" || S.tab === "shoot") render(); else if(S.tab === "clips" && S.cview === "cars") renderCars(); else if(S.tab === "clips" && $("planView").innerHTML && !$("planView").contains(document.activeElement)) render(); }, () => {});
   db.doc("config/weekly").onSnapshot(s => { const t = s.exists ? s.data().topics : null; weekly = (t && typeof t === "object" && !Array.isArray(t)) ? t : {}; if(S.tab === "clips") render(); }, () => {});
   db.doc("config/goals").onSnapshot(s => {
     const m = s.exists ? s.data().months : null; config.goals = (m && typeof m === "object" && !Array.isArray(m)) ? m : {};

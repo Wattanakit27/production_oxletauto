@@ -197,6 +197,22 @@ def apply_month(month, rows, lives, have, have_lives, set_doc, delete_doc, today
     return added, refreshed, kept, removed, live_added
 
 
+def clean_shootlist(j):
+    """plans/shootlist.json: the cars to film, in order, grouped in rounds (tab ลำดับถ่าย)."""
+    if not isinstance(j, dict) or not isinstance(j.get("cars"), list) or not 1 <= len(j["cars"]) <= 200 or not isinstance(j.get("rounds"), list):
+        raise ValueError("bad shoot list")
+    rounds = [{"n": int(r["n"]), "name": str(r.get("name") or "")[:80]} for r in j["rounds"]]
+    cars, seen = [], set()
+    for c in j["cars"]:
+        cid = str(c.get("id") or "") if isinstance(c, dict) else ""
+        if not re.match(r"^q\d{8}-\d{1,3}$", cid) or cid in seen or c.get("round") not in {r["n"] for r in rounds} or not c.get("model") or not isinstance(c.get("points"), list):
+            raise ValueError("bad shoot car " + cid)
+        seen.add(cid)
+        cars.append(dict({k: str(c.get(k) or "")[:300] for k in ("plate", "model", "km", "tag", "hook", "shot", "check", "dont", "reply")},
+                         id=cid, n=int(c["n"]), round=c["round"], price=int(c.get("price") or 0), points=[str(p)[:300] for p in c["points"]][:12]))
+    return {"title": str(j.get("title") or "")[:80], "rounds": rounds, "cars": cars, "at": str(j.get("at") or "")[:10]}
+
+
 def clean_stories(j):
     """plans/stories.json: the cars whose story the buyers told in the Thursday meeting. No owner stories in it:
     the repository is public, so the page links to the Drive file instead."""

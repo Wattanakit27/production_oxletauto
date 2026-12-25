@@ -138,7 +138,7 @@ def import_plans(folder):
     today = datetime.datetime.now(plan_week.BKK).date().isoformat()
     channels = (app.get_doc("config", "main") or {}).get("channels") or []
     done = 0
-    for f in sorted(root.glob("plan-*.json")) + sorted(root.glob("month-*.json")) + [x for x in [root / "weekly.json", root / "car-photos.json", root / "photoq.json", root / "stories.json"] if x.exists()]:
+    for f in sorted(root.glob("plan-*.json")) + sorted(root.glob("month-*.json")) + [x for x in [root / "weekly.json", root / "car-photos.json", root / "photoq.json", root / "stories.json", root / "shootlist.json"] if x.exists()]:
         raw = f.read_bytes()
         sha = hashlib.sha256(raw).hexdigest()
         if seen.get("plans:" + f.name) == sha:
@@ -157,6 +157,10 @@ def import_plans(folder):
                 doc = plan_rows.clean_stories(j)
                 app.set_doc("config", "stories", doc)
                 print("stories.json: %d story cars" % len(doc["cars"]))
+            elif f.name == "shootlist.json":
+                doc = plan_rows.clean_shootlist(j)
+                app.set_doc("config", "shootlist", doc)
+                print("shootlist.json: %d cars to film" % len(doc["cars"]))
             elif f.name == "car-photos.json":
                 photos = j.get("photos") if isinstance(j, dict) else None
                 if not isinstance(photos, dict) or j.get("base") != PHOTO_BASE:

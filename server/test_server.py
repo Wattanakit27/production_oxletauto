@@ -304,6 +304,18 @@ _c0 = _sj["cars"][0]
 ck("story cars: plans/stories.json is valid, duplicates / unknown rounds / odd photo names are refused",
    len(_pr.clean_stories(_sj)["cars"]) == len(_sj["cars"]) and _srej(dict(_sj, cars=[_c0, _c0]))
    and _srej(dict(_sj, cars=[dict(_c0, round="2020-01-01")])) and _srej(dict(_sj, cars=[dict(_c0, photo="http://evil/x.jpg")])))
+# ลำดับถ่าย: the file in plans/ is valid; a broken one is refused
+_sl = _json.loads((app.Path(__file__).resolve().parent.parent / "plans" / "shootlist.json").read_text(encoding="utf-8"))
+def _slrej(f):
+    try:
+        _pr.clean_shootlist(f)
+    except ValueError:
+        return True
+    return False
+_q0 = _sl["cars"][0]
+ck("shoot list: plans/shootlist.json is valid and unchanged by the import, duplicates / unknown rounds / odd ids are refused",
+   _pr.clean_shootlist(_sl)["cars"] == _sl["cars"] and _slrej(dict(_sl, cars=[_q0, _q0]))
+   and _slrej(dict(_sl, cars=[dict(_q0, round=99)])) and _slrej(dict(_sl, cars=[dict(_q0, id="x")])))
 # รถรอถ่ายรูป: few photos = still waiting; plate-for-sale rows, sold cars and shot cars are left out
 import photoq
 _pq = photoq.rows_to_cars([
