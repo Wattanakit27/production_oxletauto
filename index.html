@@ -570,6 +570,7 @@ body.present .plan table{font-size:14px}
 .sl-shot{padding:8px 11px;border-radius:8px;background:color-mix(in srgb,var(--rc) 10%,transparent);font-weight:600}
 .sl-check,.sl-dont{padding:8px 11px;border-radius:8px;background:color-mix(in srgb,var(--warn) 20%,transparent)}
 .sl-dont{background:color-mix(in srgb,var(--bad) 15%,transparent)}
+.sl-pick{display:grid;gap:10px}
 .sl-b .pq-tick{font-size:17px;padding:8px 0}.sl-b .pq-tick input{width:26px;height:26px}
 /* รถรอถ่ายรูป */
 .pq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:16px}
@@ -1468,6 +1469,7 @@ function renderShoot(){
         ${c.dont ? `<div class="sl-dont"><h4>อย่าพูด</h4><p>${esc(c.dont)}</p></div>` : ""}
         ${c.check ? `<div class="sl-check"><h4>เช็กก่อนถ่าย</h4><p>${esc(c.check)}</p></div>` : ""}
         ${canWrite ? `<label class="pq-tick"><input type="checkbox" data-slshot="${esc(c.id)}"${on ? " checked" : ""}> ถ่ายแล้ว</label>` : (on ? `<span class="pq-chip ok">ถ่ายแล้ว</span>` : "")}
+        ${on && loaded.clips ? (cal => cal ? `<span class="pq-chip ok">อยู่ในปฏิทินแล้ว · ${esc(cal.ch || "")}${cal.date ? " · ลง " + fmt(cal.date) : ""}</span>` : canWrite ? `<button type="button" class="btn primary" data-slcal="${esc(c.id)}">ลงปฏิทิน</button>` : "")(slClip(c.id)) : ""}
         ${on && sh.at ? `<span class="pq-meta">ติ๊กเมื่อ ${esc(new Date(sh.at).toLocaleString("th-TH", {dateStyle:"short", timeStyle:"short"}))}</span>` : ""}</div></article>`; };
   box.innerHTML = `<div class="controls glass" style="position:static"><h2 class="sec" style="margin:0">${esc(shootList.title)}</h2>
       <p class="note" style="margin:0">ถ่ายแล้ว ${done.length} จาก ${cars.length} คัน · ยืนยันสต็อกและราคาทุกคันเช้าวันถ่าย</p></div>
@@ -1477,9 +1479,36 @@ function renderShoot(){
 document.addEventListener("change", async e => { const t = e.target; if(!t.dataset || !t.dataset.slshot) return;
   if(!db || !canWrite) return toast("ไม่มีสิทธิ์แก้ไข");
   const id = t.dataset.slshot, on = t.checked, prev = listShot[id];
-  listShot[id] = {shot:on, at:Date.now(), by:myId}; render();
+  listShot[id] = {...prev, shot:on, at:Date.now(), by:myId}; render();
   try{ await withRetry(() => db.collection("listshot").doc(id).set(listShot[id])); }
-  catch(err){ if(prev) listShot[id] = prev; else delete listShot[id]; render(); toast(dbErr(err)); } });
+  catch(err){ if(prev) listShot[id] = prev; else delete listShot[id]; render(); toast(dbErr(err)); return; }
+  if(on && !slClip(id)) slToCal(id); });
+/* ติ๊กถ่ายแล้ว → ลงปฏิทิน: มีแถวรอถ่ายของรถคันนี้อยู่แล้วให้เลือกใช้แถวเดิม ไม่มีก็เปิดฟอร์มคลิปใหม่ที่กรอกไว้ให้
+   จำรหัสคลิปไว้ใน listshot/<id>.clip กันลงซ้ำ · เอาติ๊กออกไม่ลบคลิปในปฏิทิน (ผู้ใช้สั่ง 25 ธ.ค. 69) */
+const slClip = id => { const k = listShot[id] && listShot[id].clip; return k ? clips.find(c => c.id === k) : null; };
+const slCar = id => shootList && (shootList.cars || []).find(c => c.id === id);
+function slOpen(id, x){
+  const c = slCar(id); if(!c) return;
+  const now = {shoot:iso(new Date()), shot:true, status:"รอตัด"};
+  const story = [`ราคา ${Number(c.price).toLocaleString("en-US")}${c.km ? " · " + c.km : ""}`, c.shot && "ช็อตที่ต้องมี: " + c.shot, c.points.length && "จุดขาย:\n" + c.points.map(p => "- " + p).join("\n"),
+    c.reply && "ลูกค้าชอบแย้ง: " + c.reply, c.dont && "อย่าพูด: " + c.dont].filter(Boolean).join("\n");
+  openDrawer(x ? "อัปเดตแถวเดิมในปฏิทิน" : "ลงปฏิทิน: " + c.model, x ? clipForm({...x, ...now}, false) : clipForm({type:"ขาย", model:c.model, plate:c.plate, hook:c.hook, story, ch:"", ...now}, true));
+  const f = $("dBody").querySelector("form"); if(f) f.dataset.slid = id;
+}
+function slToCal(id){
+  const c = slCar(id); if(!c) return;
+  const from = iso(new Date(Date.now() - 3 * 864e5));   /* แถวเก่ากว่านี้ถือว่าเป็นคลิปคนละรอบ ไม่เอามาถาม */
+  const hit = clips.filter(x => !x.shot && ["", "รอถ่าย"].includes(x.status || "") && (!(x.date || x.shoot) || (x.date || x.shoot) >= from) && String(x.plate || "").split(",").some(p => rowPlate(p) === c.plate));
+  if(!hit.length) return slOpen(id);
+  openDrawer("ลงปฏิทิน: " + c.model, `<p>รถคันนี้มีคิวรอถ่ายในปฏิทินอยู่แล้ว ใช้แถวเดิมไหม</p><div class="sl-pick">${hit.map(x =>
+    `<button type="button" class="btn primary" data-sluse="${esc(x.id)}" data-slid="${esc(id)}">ใช้แถวเดิม · ${esc(x.ch || "ไม่ระบุช่อง")} · ${x.date ? "ลง " + fmt(x.date) : "ยังไม่มีวันลง"}</button>`).join("")}
+    <button type="button" class="btn" data-slnew="${esc(id)}">เพิ่มเป็นคลิปใหม่</button></div>`);
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-sluse],[data-slnew],[data-slcal]"); if(!b || !canWrite) return;
+  e.stopImmediatePropagation();
+  if(b.dataset.slcal) slToCal(b.dataset.slcal);
+  else if(b.dataset.slnew) slOpen(b.dataset.slnew);
+  else { const x = clips.find(c => c.id === b.dataset.sluse); if(x) slOpen(b.dataset.slid, x); else toast("ไม่พบแถวนี้แล้ว"); } }, true);
 /* ---- รถรอถ่ายรูป: รถในสต็อกที่ใน autosoft ยังมีรูปน้อยกว่า 4 รูป (ยังไม่ได้ถ่ายหน้าแบ็คดรอป)
    เซิร์ฟเวอร์ดึงจากฐานข้อมูลบริษัททุก 30 นาที 08:00–23:30 เก็บใน cache/photoq · รูปขึ้น autosoft แล้วคันนั้นหายไปเอง
    ติ๊ก "ถ่ายแล้ว" เก็บใน photoshot/<รหัสรถ> (ผู้ใช้สั่ง 17 ธ.ค. 69) */
@@ -2368,6 +2397,13 @@ async function submitForm(form){
       const cur = (kind==="clip"?clips:lives).find(x=>x.id===id); if(kind === "clip" && cur) body.posts = cur.posts || body.posts; }
     else await withRetry(() => ref.set(body));
     const saved = {id:ref.id, ...body};
+    if(form.dataset.slid){   /* มาจากแท็บด่วน: จำว่ารถคันนี้ลงปฏิทินแล้ว อยู่ที่แท็บเดิม */
+      const k = form.dataset.slid, i = clips.findIndex(c => c.id === saved.id);
+      if(i < 0) clips.push(saved); else clips[i] = {...clips[i], ...saved};
+      listShot[k] = {...listShot[k], shot:true, clip:saved.id};
+      formDirty = false; closeDrawer(); render(); toast("ลงปฏิทินแล้ว");
+      withRetry(() => db.collection("listshot").doc(k).set(listShot[k])).catch(e => toast("คลิปลงปฏิทินแล้ว แต่การ์ดจำไม่ได้: " + dbErr(e)));
+      return; }
     /* พาไปเดือนและวันของรายการที่เพิ่งบันทึก ตามมุมมองที่ใช้อยู่ (วันโพสต์ หรือ วันถ่าย) */
     const shown = kind === "clip" && S.mode !== "post" ? body.shoot : body.date, sd = fromIso(shown);
     if(sd){ S.y = sd.getFullYear(); S.m = sd.getMonth(); S.day = shown; }

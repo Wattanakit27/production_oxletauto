@@ -1,6 +1,10 @@
 {
- "at": "2026-12-19",
+ "at": "2026-12-25",
  "rounds": [
+  {
+   "date": "2026-12-24",
+   "file": "19t1_m17MTvyoq5yHsFh2UV1l1jm72p8j"
+  },
   {
    "date": "2026-12-17",
    "file": "1-vRkZcpylqpWtrLo9M_m1oRQ-yhWzzbm"
@@ -15,6 +19,107 @@
   }
  ],
  "cars": [
+  {
+   "id": "20261224-1",
+   "round": "2026-12-24",
+   "model": "XPENG X9 Long Range Luxury ปี 25/26",
+   "plate": "7ขร2377",
+   "photo": "f78cdae701203333f363cf498aa5d290.jpeg"
+  },
+  {
+   "id": "20261224-2",
+   "round": "2026-12-24",
+   "model": "Mazda 2 ซีดาน รุ่น 100 ปี ปี 20/21",
+   "plate": "2ขค1005",
+   "photo": "16024b9b4e8e904d1dd846db3e02735e.jpg"
+  },
+  {
+   "id": "20261224-3",
+   "round": "2026-12-24",
+   "model": "Yaris Ativ Premium Luxury ปี 22/23",
+   "plate": "4ขร9406",
+   "photo": "a16bd2f80e3576886149b7be8de0e38b.jpg"
+  },
+  {
+   "id": "20261224-4",
+   "round": "2026-12-24",
+   "model": "Mazda 3 2.0 Sport 5 ประตู ปี 2020 เทา",
+   "plate": "1ขก1628",
+   "photo": "dee2c76dc05d046451776ee1949496cf.jpg"
+  },
+  {
+   "id": "20261224-5",
+   "round": "2026-12-24",
+   "model": "City Hatchback RS Turbo ปี 2022",
+   "plate": "3ขช2718",
+   "photo": "cabe3137f233fbf74f937f60226fb553.jpeg"
+  },
+  {
+   "id": "20261224-6",
+   "round": "2026-12-24",
+   "model": "Mazda 2 1.3 Sport 5 ประตู ปี 2022 บรอนซ์ทอง",
+   "plate": "จท5729",
+   "photo": "62f3c71a13301f609fc5d059df5025c4.jpeg"
+  },
+  {
+   "id": "20261224-7",
+   "round": "2026-12-24",
+   "model": "Mazda 3 2.0 Sport SP 5 ประตู ปี 19/20",
+   "plate": "8กจ507",
+   "photo": "c482a915835e844ce3e5125f6fde60bf.jpeg"
+  },
+  {
+   "id": "20261224-8",
+   "round": "2026-12-24",
+   "model": "Mazda 3 2.0 Sport 5 ประตู ปี 17/18",
+   "plate": "7กง3734",
+   "photo": "fafb8a8ecc5c096ce58071ee9d4db58b.jpeg"
+  },
+  {
+   "id": "20261224-9",
+   "round": "2026-12-24",
+   "model": "Yaris Ativ 1.2 E ปี 2018",
+   "plate": "7กส3376",
+   "photo": "0dfdceed49c53283f5a5eb3de9f6ba26.jpeg"
+  },
+  {
+   "id": "20261224-10",
+   "round": "2026-12-24",
+   "model": "City SV ปี 23/24 ขาว",
+   "plate": "5ขถ6566",
+   "photo": "cc42bcb5d6e3bfa83ff764b4181603e4.jpeg",
+   "hide": true
+  },
+  {
+   "id": "20261224-11",
+   "round": "2026-12-24",
+   "model": "HR-V RS e:HEV ปี 2022 ขาว",
+   "plate": "3ขฒ9923",
+   "photo": "450784ff7c9d2cd883013da3d09cd40b.jpeg"
+  },
+  {
+   "id": "20261224-12",
+   "round": "2026-12-24",
+   "model": "HR-V RS e:HEV ปี 2024 ขาว",
+   "plate": "กย7117",
+   "photo": "c669e2e0240fc9fc046611fc9cc0d326.jpg",
+   "hide": true
+  },
+  {
+   "id": "20261224-13",
+   "round": "2026-12-24",
+   "model": "CX-30 ปี 2020 เทา",
+   "plate": "1ขส2159",
+   "photo": "b693a6e4cab9b5995d80cfc26dc01523.jpeg",
+   "guess": true
+  },
+  {
+   "id": "20261224-14",
+   "round": "2026-12-24",
+   "model": "Xpander GT ปี 19/20",
+   "plate": "9กถ5968",
+   "photo": "bcc377bfb55a6d35f2d1ecf7824440a7.jpg"
+  },
   {
    "id": "20261217-1",
    "round": "2026-12-17",
